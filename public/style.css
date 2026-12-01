@@ -1,0 +1,249 @@
+:root {
+  --fondo: #e0e5ec;
+  --clara: #ffffff;
+  --oscura: #a3b1c6;
+  --texto: #3a4453;
+  --suave: #56606f;
+  --azul: #1f5fbf;
+  --naranja: #a84a00;
+  --verde: #1b7340;
+  --rojo: #b3261e;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  background: var(--fondo);
+  color: var(--texto);
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+/*card neumorfica*/
+.card {
+  width: min(760px, 92vw);
+  height: min(820px, 90vh);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 28px;
+  border-radius: 30px;
+  background: var(--fondo);
+  box-shadow: 12px 12px 24px var(--oscura), -12px -12px 24px var(--clara);
+}
+
+/*cabecera*/
+.cabecera {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.cabecera h1 {
+  font-size: 1.6rem;
+}
+
+#estado {
+  color: var(--suave);
+  font-weight: 600;
+}
+
+/*zona del chat*/
+.chat {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  border-radius: 20px;
+  box-shadow: inset 6px 6px 12px var(--oscura), inset -6px -6px 12px var(--clara);
+}
+
+/*mensajes*/
+.mensaje {
+  flex-shrink: 0;
+  max-width: 78%;
+  padding: 12px 16px;
+  border-radius: 18px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  box-shadow: 4px 4px 8px var(--oscura), -4px -4px 8px var(--clara);
+}
+
+.info {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.deepseek {
+  align-self: flex-start;
+  background: #d3e3fb;
+  border-bottom-left-radius: 4px;
+}
+
+.deepseek .info {
+  color: var(--azul);
+}
+
+.openai {
+  align-self: flex-end;
+  background: #fde3cc;
+  border-bottom-right-radius: 4px;
+}
+
+.openai .info {
+  color: var(--naranja);
+}
+
+.mistral {
+  align-self: center;
+  background: var(--fondo);
+  border: 2px solid var(--verde);
+}
+
+.mistral .info {
+  color: var(--verde);
+}
+
+.tema,
+.ollama {
+  align-self: center;
+  background: var(--fondo);
+}
+
+.error {
+  align-self: center;
+  background: #fbe3e1;
+  color: var(--rojo);
+}
+
+/*tres puntos animados*/
+.puntos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--suave);
+}
+
+.puntos span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: saltar 1.2s infinite;
+}
+
+.puntos span:nth-of-type(2) {
+  animation-delay: 0.2s;
+}
+
+.puntos span:nth-of-type(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes saltar {
+  0%, 60%, 100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-6px);
+  }
+}
+
+/*input y boton*/
+.formulario {
+  display: flex;
+  gap: 16px;
+}
+
+.formulario input,
+.formulario button {
+  border: none;
+  border-radius: 16px;
+  padding: 14px 20px;
+  font: inherit;
+  color: var(--texto);
+  background: var(--fondo);
+}
+
+.formulario input {
+  flex: 1;
+  min-width: 0;
+  box-shadow: inset 5px 5px 10px var(--oscura), inset -5px -5px 10px var(--clara);
+}
+
+.formulario input::placeholder {
+  color: var(--suave);
+}
+
+.formulario button {
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 5px 5px 10px var(--oscura), -5px -5px 10px var(--clara);
+}
+
+.formulario button:active {
+  box-shadow: inset 4px 4px 8px var(--oscura), inset -4px -4px 8px var(--clara);
+}
+
+.formulario input:focus-visible,
+.formulario button:focus-visible,
+.chat:focus-visible {
+  outline: 2px solid var(--azul);
+  outline-offset: 2px;
+}
+
+.formulario input:disabled,
+.formulario button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/*movil*/
+@media (max-width: 520px) {
+  .card {
+    padding: 18px;
+    gap: 14px;
+  }
+
+  .chat {
+    padding: 14px;
+  }
+
+  .mensaje {
+    max-width: 90%;
+  }
+
+  .formulario {
+    gap: 10px;
+  }
+
+  .formulario input,
+  .formulario button {
+    padding: 12px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .puntos span {
+    animation: none;
+  }
+}

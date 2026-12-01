@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Debate IA</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="card">
+    <!--titulo y estado-->
+    <header class="cabecera">
+      <h1>Debate IA</h1>
+      <p id="estado" role="status">Escribe un tema para empezar</p>
+    </header>
+
+    <!--mensajes del debate-->
+    <section id="chat" class="chat" role="log" tabindex="0" aria-label="Mensajes del debate"></section>
+
+    <!--formulario-->
+    <form id="formulario" class="formulario">
+      <input id="entrada" type="text" maxlength="500" autocomplete="off"
+        placeholder="Escribe una pregunta u opinión" aria-label="Tema del debate">
+      <button id="boton" type="submit">Debatir</button>
+    </form>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
