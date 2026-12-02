@@ -20,9 +20,23 @@
 
     <!--formulario-->
     <form id="formulario" class="formulario">
-      <input id="entrada" type="text" maxlength="500" autocomplete="off"
-        placeholder="Escribe una pregunta u opinión" aria-label="Tema del debate">
-      <button id="boton" type="submit">Debatir</button>
+      <!--perfil de cada participante-->
+      <div class="perfiles">
+        <label class="campo">
+          <span>Perfil de OpenAI</span>
+          <select id="perfilOpenai" disabled></select>
+        </label>
+        <label class="campo">
+          <span>Perfil de Mistral</span>
+          <select id="perfilMistral" disabled></select>
+        </label>
+      </div>
+
+      <div class="fila">
+        <input id="entrada" type="text" maxlength="500" autocomplete="off"
+          placeholder="Escribe una pregunta para el debate" aria-label="Pregunta del debate">
+        <button id="boton" type="submit">Debatir</button>
+      </div>
     </form>
   </main>
 

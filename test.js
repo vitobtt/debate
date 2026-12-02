@@ -1,6 +1,6 @@
-//prueba los tres endpoints, el servidor tiene que estar arrancado
+//prueba los endpoints de openai y mistral, el servidor tiene que estar arrancado
 const URL_BASE = 'http://localhost:3000';
-const endpoints = ['deepseek', 'openai', 'mistral'];
+const endpoints = ['openai', 'mistral'];
 
 async function probar(id) {
   try {

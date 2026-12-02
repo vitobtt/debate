@@ -3,45 +3,23 @@ const estado = document.getElementById('estado');
 const formulario = document.getElementById('formulario');
 const entrada = document.getElementById('entrada');
 const boton = document.getElementById('boton');
+const selectOpenai = document.getElementById('perfilOpenai');
+const selectMistral = document.getElementById('perfilMistral');
 
-const RONDAS = 5;
-const RONDA_MEDIACION = 3;
+const TURNOS = 5;
+const PAUSA = 700; //ms entre turnos al pintarlos
 
-const NORMAS = ' Responde en español, con 2 o 3 frases como máximo, sin listas y sin poner tu nombre delante.';
+const NOMBRES = { openai: 'OpenAI', mistral: 'Mistral' };
 
-//las tres personas
-const personas = {
-  deepseek: {
-    nombre: 'El Optimista (DeepSeek)',
-    system: 'Eres El Optimista en un debate con El Escéptico. Eres entusiasta y provocador, ' +
-      'y siempre estás a favor del tema. Contesta a lo último que haya dicho tu rival.' + NORMAS
-  },
-  openai: {
-    nombre: 'El Escéptico (OpenAI)',
-    system: 'Eres El Escéptico en un debate con El Optimista. Eres sarcástico y crítico, ' +
-      'siempre estás en contra del tema y pides pruebas. Contesta a lo último que haya dicho tu rival.' + NORMAS
-  },
-  mistral: {
-    nombre: 'La Mediadora (Mistral)',
-    system: 'Eres La Mediadora de un debate entre El Optimista y El Escéptico. ' +
-      'Eres diplomática y calmada, y buscas puntos en común.' + NORMAS
-  },
-  ollama: {
-    nombre: 'Ollama (local)',
-    system: 'Eres un asistente amable.' + NORMAS
-  }
-};
-
-const ULTIMA = ' Esta es tu última intervención: da tu opinión final a modo de epílogo.';
-const MEDIAR = ' Ahora media entre los dos: señala en qué coinciden y propón cómo seguir el debate.';
-const CONCLUIR = ' El debate ha terminado: da una conclusión que resuma las dos posturas.';
-
-//mensajes del debate actual
-let tema = '';
-let historial = [];
+//nombre de cada perfil por su id
+let nombrePerfil = {};
 
 function bajarScroll() {
   chat.scrollTop = chat.scrollHeight;
+}
+
+function esperar(ms) {
+  return new Promise((resolver) => setTimeout(resolver, ms));
 }
 
 //crea una burbuja, textContent evita que se ejecute html
@@ -71,134 +49,156 @@ function pintarMensaje(clase, nombre, texto, contador) {
 }
 
 //muestra los tres puntos y devuelve el elemento
-function pintarEscribiendo(id) {
+function pintarEscribiendo(texto) {
   const mensaje = document.createElement('div');
-  mensaje.className = 'mensaje ' + id;
-  mensaje.innerHTML = '<div class="info"></div>' +
-    '<div class="puntos">escribiendo<span></span><span></span><span></span></div>';
-  mensaje.querySelector('.info').textContent = personas[id].nombre;
+  mensaje.className = 'mensaje tema';
+  mensaje.innerHTML = '<div class="puntos"><b></b><span></span><span></span><span></span></div>';
+  mensaje.querySelector('b').textContent = texto;
   chat.append(mensaje);
   bajarScroll();
   return mensaje;
 }
 
-//llama a un endpoint del servidor
-async function pedirRespuesta(id, system, messages) {
-  const escribiendo = pintarEscribiendo(id);
+//apartado con titulo y lista dentro del bloque del moderador
+function apartado(titulo, elementos) {
+  const seccion = document.createElement('section');
+  const cabecera = document.createElement('h3');
+  cabecera.textContent = titulo;
+  seccion.append(cabecera);
 
-  try {
-    const respuesta = await fetch('/api/' + id, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ system: system, messages: messages })
-    });
-    const datos = await respuesta.json();
-
-    if (!respuesta.ok) {
-      throw new Error(datos.error);
+  if (Array.isArray(elementos)) {
+    const lista = document.createElement('ul');
+    for (const texto of elementos.length ? elementos : ['(ninguno)']) {
+      const item = document.createElement('li');
+      item.textContent = texto;
+      lista.append(item);
     }
-    return datos.reply.trim();
-  } catch (error) {
-    //fetch y json dan estos errores si el servidor falla
-    if (error instanceof TypeError || error instanceof SyntaxError) {
-      throw new Error('No se puede conectar con el servidor.');
-    }
-    throw error;
-  } finally {
-    escribiendo.remove();
+    seccion.append(lista);
+  } else {
+    const parrafo = document.createElement('p');
+    parrafo.textContent = elementos || '(sin cuestión abierta)';
+    seccion.append(parrafo);
   }
+  return seccion;
 }
 
-//prepara el historial visto por una persona
-function crearMensajes(id) {
-  const mensajes = [{ role: 'user', content: 'Tema del debate: ' + tema }];
+//bloque centrado de deepseek
+function pintarModeracion(moderacion) {
+  const bloque = document.createElement('article');
+  bloque.className = 'mensaje deepseek';
 
-  for (const item of historial) {
-    if (item.id === id) {
-      //lo que dijo ella misma
-      mensajes.push({ role: 'assistant', content: item.texto });
-      continue;
-    }
+  const info = document.createElement('div');
+  info.className = 'info';
+  info.textContent = 'DeepSeek · moderador';
+  bloque.append(info);
 
-    //lo que dijeron los demas, unido si van seguidos
-    const texto = personas[item.id].nombre + ' dice: ' + item.texto;
-    const anterior = mensajes[mensajes.length - 1];
-    if (anterior.role === 'user') {
-      anterior.content += '\n\n' + texto;
-    } else {
-      mensajes.push({ role: 'user', content: texto });
-    }
+  if (moderacion.textoBruto) {
+    //no llego json valido, se muestra tal cual
+    bloque.append(apartado('Síntesis (texto sin formato)', moderacion.textoBruto));
+  } else {
+    bloque.append(
+      apartado('Acuerdos', moderacion.acuerdos || []),
+      apartado('Desacuerdos', moderacion.desacuerdos || []),
+      apartado('Cuestión abierta', moderacion.cuestionAbierta)
+    );
   }
-  return mensajes;
+  chat.append(bloque);
+  bajarScroll();
 }
 
-//turno de una persona
-async function turno(id, ronda, instruccion) {
-  const system = personas[id].system + instruccion;
-  const texto = await pedirRespuesta(id, system, crearMensajes(id));
-  historial.push({ id: id, texto: texto });
-  pintarMensaje(id, personas[id].nombre, texto, ronda + '/' + RONDAS);
-}
-
-//debate completo
-async function debatir() {
-  for (let ronda = 1; ronda <= RONDAS; ronda++) {
-    estado.textContent = 'Ronda ' + ronda + '/' + RONDAS;
-    const instruccion = ronda === RONDAS ? ULTIMA : '';
-
-    await turno('deepseek', ronda, instruccion);
-    await turno('openai', ronda, instruccion);
-
-    if (ronda === RONDA_MEDIACION) {
-      estado.textContent = 'Mistral media...';
-      await turno('mistral', ronda, MEDIAR);
-    }
-  }
-
-  estado.textContent = 'Mistral concluye...';
-  await turno('mistral', RONDAS, CONCLUIR);
-  estado.textContent = 'Debate terminado';
-}
-
-//prueba de un solo modelo, por ejemplo: /openai hola
-async function probar(id, texto) {
-  estado.textContent = 'Prueba de ' + id;
-  const system = 'Eres un asistente amable.' + NORMAS;
-  const reply = await pedirRespuesta(id, system, [{ role: 'user', content: texto }]);
-  pintarMensaje(id, personas[id].nombre, reply, '');
-  estado.textContent = 'Prueba correcta';
+//error del servidor con la fase que ha fallado
+function pintarError(datos) {
+  let titulo = 'Error';
+  if (datos.fase) titulo += ' · fase ' + datos.fase;
+  if (datos.turno) titulo += ' · turno ' + datos.turno;
+  const texto = datos.detalle ? datos.error + ': ' + datos.detalle : datos.error;
+  pintarMensaje('error', titulo, texto, '');
 }
 
 function bloquear(bloqueado) {
   entrada.disabled = bloqueado;
   boton.disabled = bloqueado;
+  selectOpenai.disabled = bloqueado;
+  selectMistral.disabled = bloqueado;
+}
+
+//rellena los dos select desde el servidor
+async function cargarPerfiles() {
+  bloquear(true);
+  try {
+    const respuesta = await fetch('/api/perfiles');
+    if (!respuesta.ok) throw new Error();
+    const lista = await respuesta.json();
+
+    for (const perfil of lista) {
+      nombrePerfil[perfil.id] = perfil.nombre;
+      selectOpenai.append(new Option(perfil.nombre, perfil.id));
+      selectMistral.append(new Option(perfil.nombre, perfil.id));
+    }
+    //por defecto perfiles distintos
+    if (lista.length > 1) selectMistral.value = lista[1].id;
+    bloquear(false);
+  } catch {
+    pintarError({ error: 'no se han podido cargar los perfiles', detalle: 'comprueba que el servidor está arrancado' });
+    estado.textContent = 'Sin perfiles';
+  }
 }
 
 //boton o enter
 formulario.addEventListener('submit', async (evento) => {
   evento.preventDefault();
-  const texto = entrada.value.trim();
-  if (!texto) return;
+  const pregunta = entrada.value.trim();
+  if (!pregunta) return;
 
   bloquear(true);
   entrada.value = '';
   chat.replaceChildren();
-  historial = [];
-  tema = texto;
-  pintarMensaje('tema', 'Tema', texto, '');
+  pintarMensaje('tema', 'Pregunta', pregunta, '');
+  estado.textContent = 'debatiendo...';
+  const espera = pintarEscribiendo('debatiendo... la moderación de DeepSeek puede tardar un par de minutos');
 
   try {
-    const prueba = texto.match(/^\/(deepseek|openai|mistral|ollama)\s+(.+)$/);
-    if (prueba) {
-      await probar(prueba[1], prueba[2]);
-    } else {
-      await debatir();
+    let datos;
+    let ok = false;
+    try {
+      const respuesta = await fetch('/api/debate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          pregunta: pregunta,
+          perfilOpenai: selectOpenai.value,
+          perfilMistral: selectMistral.value
+        })
+      });
+      ok = respuesta.ok;
+      datos = await respuesta.json();
+    } catch {
+      //fetch y json fallan si el servidor no responde
+      datos = { error: 'no se puede conectar con el servidor' };
+    } finally {
+      espera.remove();
     }
-  } catch (error) {
-    pintarMensaje('error', 'Error', error.message, '');
-    estado.textContent = 'Interrumpido por un error';
+
+    if (!ok) {
+      pintarError(datos);
+      estado.textContent = 'Interrumpido por un error';
+      return;
+    }
+
+    //turnos uno a uno
+    for (const item of datos.turnos) {
+      estado.textContent = 'Turno ' + item.turno + '/' + TURNOS;
+      const nombre = NOMBRES[item.participante] + ' · ' + (nombrePerfil[item.perfil] || item.perfil);
+      pintarMensaje(item.participante, nombre, item.texto, item.turno + '/' + TURNOS);
+      await esperar(PAUSA);
+    }
+
+    pintarModeracion(datos.moderacion);
+    estado.textContent = 'Debate terminado';
   } finally {
     bloquear(false);
     entrada.focus();
   }
 });
+
+cargarPerfiles();

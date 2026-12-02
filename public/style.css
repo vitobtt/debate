@@ -93,34 +93,54 @@ body {
   font-weight: 700;
 }
 
-.deepseek {
+/*openai a la izquierda*/
+.openai {
   align-self: flex-start;
   background: #d3e3fb;
   border-bottom-left-radius: 4px;
 }
 
-.deepseek .info {
+.openai .info {
   color: var(--azul);
 }
 
-.openai {
+/*mistral a la derecha*/
+.mistral {
   align-self: flex-end;
   background: #fde3cc;
   border-bottom-right-radius: 4px;
 }
 
-.openai .info {
+.mistral .info {
   color: var(--naranja);
 }
 
-.mistral {
+/*moderador centrado con borde verde*/
+.deepseek {
   align-self: center;
+  width: 92%;
+  max-width: 92%;
   background: var(--fondo);
   border: 2px solid var(--verde);
 }
 
-.mistral .info {
+.deepseek .info {
+  justify-content: center;
   color: var(--verde);
+}
+
+.deepseek section {
+  margin-top: 10px;
+}
+
+.deepseek h3 {
+  font-size: 0.95rem;
+  color: var(--verde);
+  margin-bottom: 4px;
+}
+
+.deepseek ul {
+  padding-left: 20px;
 }
 
 .tema,
@@ -168,10 +188,57 @@ body {
   }
 }
 
-/*input y boton*/
+.puntos b {
+  font-weight: 600;
+}
+
+/*input, select y boton*/
 .formulario {
   display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fila,
+.perfiles {
+  display: flex;
   gap: 16px;
+}
+
+.campo {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--suave);
+}
+
+/*select neumorfico con flecha propia*/
+.campo select {
+  appearance: none;
+  border: none;
+  border-radius: 16px;
+  padding: 12px 40px 12px 18px;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--texto);
+  cursor: pointer;
+  background: var(--fondo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2356606f' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 16px center;
+  box-shadow: 5px 5px 10px var(--oscura), -5px -5px 10px var(--clara);
+}
+
+.campo select:focus-visible {
+  outline: 2px solid var(--azul);
+  outline-offset: 2px;
+}
+
+.campo select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .formulario input,
@@ -232,8 +299,14 @@ body {
     max-width: 90%;
   }
 
-  .formulario {
+  .formulario,
+  .fila,
+  .perfiles {
     gap: 10px;
+  }
+
+  .perfiles {
+    flex-direction: column;
   }
 
   .formulario input,
