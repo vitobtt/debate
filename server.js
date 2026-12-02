@@ -19,7 +19,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 //mismas funciones que en vercel
 app.all('/api/perfiles', require('./api/perfiles'));
 app.all('/api/debate', require('./api/debate'));
-app.all('/api/moderacion', require('./api/moderacion'));
+app.all('/api/config', require('./api/config'));
+//la moderacion no pasa por aqui: el navegador llama directo a ollama
 
 //endpoints de prueba de un solo modelo, solo en local (los usa test.js)
 async function probarModelo(req, res, config) {

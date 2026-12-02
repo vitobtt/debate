@@ -9,7 +9,7 @@
 3. Arranca Ollama y descarga el modelo: `ollama serve` y `ollama pull deepseek-r1:8b`.
 4. `npm start` y abre `http://localhost:3000`. Los logs salen en esa terminal.
 
-**En Vercel** se usa la URL del despliegue (por ejemplo `https://debate-daw-3.vercel.app`) en lugar de `http://localhost:3000`. Los logs se ven en *Vercel → proyecto → Logs*. Para la moderación, tu Ollama tiene que estar accesible por un túnel y su URL en la variable `OLLAMA_URL` (ver la prueba 3).
+**En Vercel** se usa la URL del despliegue (por ejemplo `https://debate-daw-3.vercel.app`) en lugar de `http://localhost:3000`. Los logs se ven en *Vercel → proyecto → Logs*. La moderación no pasa por Vercel: **el navegador llama directamente a Ollama** en `http://localhost:11434`, así que Ollama tiene que estar en el ordenador de quien abre la web y aceptar el origen de Vercel (ver *Configurar OLLAMA_ORIGINS*).
 
 Cada prueba con curl tiene dos versiones: **bash** (`curl`) y **PowerShell** (`curl.exe`; en PowerShell 5.1 `curl` es un alias de `Invoke-WebRequest`). En PowerShell el body se guarda en un archivo para no pelearse con las comillas. `-i` muestra el código HTTP.
 
@@ -17,9 +17,35 @@ Formato de los logs, una línea por llamada, con la expresión que eligió el mo
 ```
 [17:42:01] openai  turno 1 ok ponder 1.9s
 [17:42:02] mistral turno 1 ok wary 1.0s
-[17:42:40] ollama  moderacion ok ponder 26.6s
-[17:42:40] ollama  moderacion ERROR ECONNREFUSED 0.0s
 ```
+Las líneas de `ollama` ya no salen en la terminal ni en Vercel, sino en la **consola del navegador** (F12 → *Console*), con el mismo formato:
+```
+[17:42:40] ollama  moderacion ok ponder 26.6s
+[17:42:40] ollama  moderacion ERROR 0.0s
+```
+
+### Configurar OLLAMA_ORIGINS
+
+Por defecto Ollama solo acepta peticiones de `localhost`. Para que la web de Vercel pueda llamarle hay que añadir su origen (sin barra final) y **reiniciar Ollama** (cerrarlo desde la bandeja y abrirlo):
+```powershell
+#windows: queda guardada para el usuario
+setx OLLAMA_ORIGINS "https://debate-daw-3.vercel.app"
+```
+```bash
+#linux/mac, en la terminal donde se lanza ollama serve
+OLLAMA_ORIGINS="https://debate-daw-3.vercel.app" ollama serve
+```
+Las URL de *preview* de Vercel cambian en cada despliegue; para aceptarlas todas: `https://debate-daw-3.vercel.app,https://*.vercel.app`.
+
+Comprobación (simula el *preflight* CORS que hace el navegador):
+```powershell
+curl.exe -i -X OPTIONS http://localhost:11434/api/chat -H "Origin: https://debate-daw-3.vercel.app" -H "Access-Control-Request-Method: POST"
+```
+- Bien configurado: `HTTP/1.1 204 No Content` y `Access-Control-Allow-Origin: https://debate-daw-3.vercel.app`.
+- Sin configurar (o sin reiniciar Ollama): `HTTP/1.1 403 Forbidden`.
+- `Failed to connect`: Ollama no está abierto.
+
+El navegador pide la url y el modelo a `GET /api/config` (`{"ollamaUrl":"http://localhost:11434","ollamaModel":"deepseek-r1:8b"}`), que salen de `OLLAMA_URL` y `OLLAMA_MODEL` o de esos valores por defecto. No son secretos.
 
 ---
 
@@ -44,11 +70,7 @@ curl.exe -X POST http://localhost:3000/api/debate -H "Content-Type: application/
 curl.exe -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" --data-binary "@b.json"
 ```
 
-Para la síntesis, se envían a `/api/moderacion` la pregunta y los `turnos` recibidos:
-```bash
-curl -X POST http://localhost:3000/api/moderacion -H "Content-Type: application/json" \
-  -d '{"pregunta":"...","turnos":[ ...los 10 turnos de la respuesta anterior... ]}'
-```
+La síntesis no tiene endpoint propio: el navegador envía la pregunta y los turnos a Ollama (`POST http://localhost:11434/api/chat` con `stream: true`).
 
 **En el navegador**: escribe la pregunta, elige las dos personalidades (la descripción aparece debajo de cada select) y pulsa *Debatir*. Repite cambiando solo el select de OpenAI.
 
@@ -73,9 +95,6 @@ curl -i -X POST http://localhost:3000/api/debate -H "Content-Type: application/j
 curl -i -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" \
   -d '{"pregunta":"¿Café o té?","perfilOpenai":"pirata","perfilMistral":"esceptica"}'
 
-#moderación sin turnos
-curl -i -X POST http://localhost:3000/api/moderacion -H "Content-Type: application/json" \
-  -d '{"pregunta":"¿Café o té?","turnos":[]}'
 ```
 
 **PowerShell**
@@ -86,15 +105,12 @@ curl.exe -i -X POST http://localhost:3000/api/debate -H "Content-Type: applicati
 '{"pregunta":"¿Café o té?","perfilOpenai":"pirata","perfilMistral":"esceptica"}' | Out-File -Encoding utf8 perfil.json
 curl.exe -i -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" --data-binary "@perfil.json"
 
-'{"pregunta":"¿Café o té?","turnos":[]}' | Out-File -Encoding utf8 sinturnos.json
-curl.exe -i -X POST http://localhost:3000/api/moderacion -H "Content-Type: application/json" --data-binary "@sinturnos.json"
 ```
 
 **Qué debe verse**
 
 - `400` con `{"error":"la pregunta no puede estar vacía"}`.
 - `400` con `{"error":"perfil desconocido: pirata"}`.
-- `400` con `{"error":"no hay turnos que moderar"}`.
 - En los logs **no aparece ninguna línea nueva**: la validación va antes de cualquier llamada.
 - En el navegador, con la pregunta vacía o solo espacios, no se hace ninguna petición: aparece el aviso rojo debajo del campo y el foco vuelve al campo.
 
@@ -102,29 +118,17 @@ curl.exe -i -X POST http://localhost:3000/api/moderacion -H "Content-Type: appli
 
 ## 3. Ollama apagado → error en la fase de moderación y reintento
 
-**En local**: cierra Ollama (icono de la bandeja → *Quit Ollama*).
-
-**En Vercel**: Ollama corre en tu ordenador y Vercel llega a él por un túnel. Arráncalo así y pon la URL que te dé en `OLLAMA_URL` (Vercel → *Settings → Environment Variables*, y *Redeploy*):
-```powershell
-ngrok http 11434 --host-header="localhost:11434"
-#o con cloudflare:
-cloudflared tunnel --url http://localhost:11434 --http-host-header localhost:11434
-```
-Para la prueba, cierra Ollama **o** el túnel.
-
-Lanza un debate en el navegador (o llama a `/api/moderacion` como en la prueba 1).
+Cierra Ollama (icono de la bandeja → *Quit Ollama*). Vale igual en local y en Vercel, porque en los dos casos quien llama a Ollama es tu navegador. Lanza un debate.
 
 **Qué debe verse**
 
 - El debate se muestra con normalidad (la fase de debate no necesita Ollama).
-- En la zona de síntesis aparece «Error en la fase de moderación · ollama» con el mensaje y un botón **Reintentar**.
-- La respuesta de `/api/moderacion` es `503`:
-  ```json
-  {"error":"ollama no disponible","detalle":"ejecuta ollama serve","fase":"moderacion","proveedor":"ollama"}
-  ```
-  Con túnel, `detalle` cambia: «el túnel no llega a ollama…» si el túnel responde pero Ollama no, o «comprueba que el túnel de OLLAMA_URL está abierto…» si el túnel ya no existe. Si en Vercel no has puesto `OLLAMA_URL`, dice «configura OLLAMA_URL en Vercel…».
-- Log: `ollama  moderacion ERROR ECONNREFUSED` (local), `ERROR TUNEL` (túnel sin Ollama) o `ERROR ENOTFOUND` (túnel caducado).
-- Enciende Ollama (y el túnel) y pulsa **Reintentar**: solo se repite la moderación (en los logs sale una única línea `ollama  moderacion ok`, ninguna de `openai` ni `mistral`) y aparece la síntesis.
+- En la zona de síntesis aparece «Error en la fase de moderación · ollama» con un botón **Reintentar** y el mensaje:
+  «no se puede conectar con ollama en http://localhost:11434: comprueba que ollama está abierto (ollama serve), que OLLAMA_ORIGINS incluye https://debate-daw-3.vercel.app y que el navegador permite el acceso a la red local».
+  El navegador no distingue entre Ollama apagado, CORS rechazado o red local bloqueada, por eso se nombran las tres causas.
+- En *DevTools → Network*, la petición a `localhost:11434/api/chat` sale en rojo (`failed`), y en la consola: `ollama  moderacion ERROR`.
+- Otros casos: si falta el modelo sale «ollama no tiene el modelo deepseek-r1:8b: ejecuta ollama pull deepseek-r1:8b»; si pasan 120 s, «ollama tarda demasiado».
+- Abre Ollama y pulsa **Reintentar**: solo se repite la moderación (en *Network* aparece una única petición nueva a `/api/chat`, ninguna a `/api/debate`) y aparece la síntesis.
 
 Si lo que falla es el debate (por ejemplo una key mal puesta), el error sale en la zona de intervenciones con la fase, el proveedor y el turno (`502`, o `504` si se agotan los 30 s), y **Reintentar** repite el debate con la misma pregunta y las mismas personalidades.
 
@@ -170,13 +174,13 @@ En la zona de configuración pulsa **Probar los 28 estados**. No hace ninguna pe
 Pregunta: «¿Debería prohibirse el uso de IA en las pruebas prácticas de programación?».
 
 1. Abre *DevTools → Network* y lanza el debate.
-2. Mientras se genera, los avatares de OpenAI y Mistral están en espera; mientras DeepSeek prepara la conclusión, el suyo.
+2. Mientras se genera, los avatares de OpenAI y Mistral están en espera; mientras DeepSeek prepara la conclusión, el suyo, y el aviso cuenta los caracteres que van llegando por streaming.
 3. Abre la petición `debate` → *Response*. Cada turno tiene esta forma:
    ```json
    { "turno": 2, "modelo": "mistral", "personalidad": "esceptica", "texto": "...", "expresion": "wary" }
    ```
    `modelo` y `personalidad` los pone el servidor; `expresion` la elige el modelo (en los logs: `mistral turno 2 ok wary 1.0s`). Si el modelo no devuelve JSON, el log dice `ok texto-bruto` y la expresión es `idle`.
-4. Abre la petición `moderacion` → *Response*: `{"moderacion": {"modelo": "deepseek", "acuerdos": [...], "desacuerdos": [...], "cuestionAbierta": "...", "expresion": "ponder"}}`.
+4. Abre la petición `chat` (a `localhost:11434`) → *Response*: llega en NDJSON, una línea por trozo (`{"message":{"content":"..."},"done":false}`). Al terminar, el navegador junta el texto y lo convierte en `{acuerdos, desacuerdos, cuestionAbierta, expresion}`; la consola muestra `ollama  moderacion ok ponder`.
 5. Al terminar, la página baja con scroll suave hasta la síntesis y el avatar de DeepSeek hace su `expresion`.
 
 Con curl se ve lo mismo:

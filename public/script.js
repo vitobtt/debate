@@ -363,27 +363,55 @@ async function iniciarDebate(peticion) {
   await moderar();
 }
 
-//fase 2: sintesis de deepseek; se puede repetir sola sin rehacer el debate
+//log en la consola con el mismo formato que el del servidor
+function log(proveedor, fase, estadoLog, inicio) {
+  const hora = new Date().toTimeString().slice(0, 8);
+  const segundos = ((Date.now() - inicio) / 1000).toFixed(1);
+  console.log('[' + hora + '] ' + proveedor.padEnd(7) + ' ' + fase + ' ' + estadoLog + ' ' + segundos + 's');
+}
+
+//fase 2: sintesis de deepseek; el navegador llama directo a ollama
+//se puede repetir sola sin rehacer el debate
 async function moderar() {
   bloquear(true);
   estado.textContent = 'DeepSeek está preparando la conclusión...';
-  sintesis.replaceChildren(cargando('DeepSeek está preparando la conclusión...'));
+  const aviso = cargando('DeepSeek está preparando la conclusión...');
+  sintesis.replaceChildren(aviso);
   gesto('deepseek', 'esperar');
 
-  const { ok, datos } = await pedir('/api/moderacion', { pregunta: debate.pregunta, turnos: debate.turnos }, 'moderacion');
-  bloquear(false);
-  gesto('deepseek', 'parar');
+  const nombres = { openai: nombrePerfil(debate.perfiles.openai), mistral: nombrePerfil(debate.perfiles.mistral) };
+  const mensajes = Moderacion.crearMensajes(debate.pregunta, debate.turnos, nombres);
+  const inicio = Date.now();
+  let bruto = '';
 
-  if (!ok) {
+  try {
+    for await (const trozo of streamReply('ollama', mensajes)) {
+      bruto += trozo;
+      //se ve que avanza mientras escribe
+      aviso.firstChild.textContent = 'DeepSeek está escribiendo... (' + bruto.length + ' caracteres)';
+    }
+    if (!Moderacion.quitarThink(bruto)) throw { error: 'fallo en ollama', detalle: 'deepseek ha devuelto una respuesta vacía' };
+  } catch (error) {
+    log('ollama', 'moderacion', 'ERROR', inicio);
+    bloquear(false);
+    gesto('deepseek', 'parar');
     gesto('deepseek', 'failure');
-    sintesis.replaceChildren();
     estado.textContent = 'Error en la fase de moderación';
-    mostrarError(sintesis, { fase: 'moderacion', ...datos }, moderar);
+    mostrarError(sintesis, {
+      fase: 'moderacion',
+      proveedor: 'ollama',
+      error: error.error || 'fallo en ollama',
+      detalle: error.detalle || error.message
+    }, moderar);
     return;
   }
 
-  pintarSintesis(datos.moderacion);
-  gesto('deepseek', datos.moderacion.expresion);
+  const moderacion = Moderacion.parsearModeracion(bruto);
+  log('ollama', 'moderacion', moderacion.textoBruto ? 'ok texto-bruto' : 'ok ' + moderacion.expresion, inicio);
+  bloquear(false);
+  gesto('deepseek', 'parar');
+  pintarSintesis(moderacion);
+  gesto('deepseek', moderacion.expresion);
   estado.textContent = 'Debate terminado';
   irASintesis();
 }
