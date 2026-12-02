@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "outputDirectory": "public",
+  "functions": {
+    "api/debate.js": { "maxDuration": 60 },
+    "api/moderacion.js": { "maxDuration": 60 }
+  }
+}

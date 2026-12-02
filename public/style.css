@@ -1,13 +1,15 @@
 :root {
   --fondo: #e0e5ec;
+  --hundido: #d9dee6;
   --clara: #ffffff;
   --oscura: #a3b1c6;
-  --texto: #3a4453;
-  --suave: #56606f;
+  --texto: #2f3846;
+  --suave: #4f5967;
   --azul: #1f5fbf;
-  --naranja: #a84a00;
+  --naranja: #9c4500;
   --verde: #1b7340;
   --rojo: #b3261e;
+  --foco: #0b57d0;
 }
 
 * {
@@ -16,33 +18,97 @@
   box-sizing: border-box;
 }
 
-html,
 body {
-  width: 100vw;
-  height: 100vh;
+  min-height: 100vh;
   display: flex;
   justify-content: center;
-  align-items: center;
-  overflow: hidden;
-  background: var(--fondo);
+  align-items: flex-start;
+  padding: 28px 16px;
+  overflow-x: hidden;
+  background: linear-gradient(160deg, #e6eaf0 0%, #dce2ea 55%, #e3e7ee 100%);
   color: var(--texto);
   font-family: "Segoe UI", Arial, sans-serif;
+  line-height: 1.45;
+}
+
+/*fondo: formas difuminadas detras de la card, nunca compiten con el texto*/
+.fondo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fondo span {
+  position: absolute;
+  width: 45vmax;
+  height: 45vmax;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.55;
+  animation: flotar 40s ease-in-out infinite alternate;
+}
+
+.fondo span:nth-child(1) {
+  top: -15vmax;
+  left: -12vmax;
+  background: #c8d4e6;
+}
+
+.fondo span:nth-child(2) {
+  right: -14vmax;
+  bottom: -18vmax;
+  background: #d3d0e3;
+  animation-duration: 55s;
+}
+
+.fondo span:nth-child(3) {
+  top: 35%;
+  left: 40%;
+  width: 30vmax;
+  height: 30vmax;
+  background: #cddfd8;
+  animation-duration: 70s;
+}
+
+@keyframes flotar {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+  to {
+    transform: translate(8vmax, 6vmax) scale(1.15);
+  }
+}
+
+/*solo para lectores de pantalla*/
+.solo-lector {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/*foco de teclado bien visible en todo*/
+:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 3px;
 }
 
 /*card neumorfica*/
 .card {
-  width: min(760px, 92vw);
-  height: min(820px, 90vh);
+  width: min(820px, 100%);
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 24px;
   padding: 28px;
   border-radius: 30px;
   background: var(--fondo);
   box-shadow: 12px 12px 24px var(--oscura), -12px -12px 24px var(--clara);
 }
 
-/*cabecera*/
 .cabecera {
   display: flex;
   justify-content: space-between;
@@ -55,31 +121,387 @@ body {
   font-size: 1.6rem;
 }
 
-#estado {
+.estado {
   color: var(--suave);
   font-weight: 600;
 }
 
-/*zona del chat*/
-.chat {
+/*tres zonas con superficies distintas*/
+.zona {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+  border-radius: 22px;
+}
+
+.zona h2 {
+  font-size: 1.05rem;
+}
+
+/*configuracion: hundida*/
+.configuracion {
+  background: var(--hundido);
+  box-shadow: inset 5px 5px 10px var(--oscura), inset -5px -5px 10px var(--clara);
+}
+
+/*intervenciones: en relieve*/
+.intervenciones {
+  box-shadow: 6px 6px 14px var(--oscura), -6px -6px 14px var(--clara);
+}
+
+/*sintesis: la conclusion se localiza a primera vista*/
+.sintesis {
+  border: 3px solid var(--verde);
+  background: #e4ece8;
+  box-shadow: 10px 10px 22px var(--oscura), -8px -8px 18px var(--clara);
+  scroll-margin-top: 16px;
+}
+
+.sintesis h2 {
+  font-size: 1.2rem;
+}
+
+.sintesis h2,
+.sintesis h3 {
+  color: var(--verde);
+}
+
+.sintesis h3 {
+  font-size: 0.95rem;
+  margin-bottom: 4px;
+}
+
+.sintesis section + section {
+  margin-top: 12px;
+}
+
+.sintesis ul {
+  padding-left: 20px;
+}
+
+/*formulario*/
+.formulario,
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.formulario {
+  gap: 16px;
+}
+
+.campo label {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.fila,
+.perfiles {
+  display: flex;
+  gap: 16px;
+}
+
+.perfiles .campo {
   flex: 1;
+  min-width: 0;
+}
+
+.fila-prueba {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.fila-prueba .descripcion {
+  flex: 1;
+  min-width: 12em;
+}
+
+.aviso {
+  min-height: 1.2em;
+  color: var(--rojo);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.aviso:empty {
   min-height: 0;
+}
+
+.descripcion {
+  color: var(--suave);
+  font-size: 0.88rem;
+}
+
+input[type="text"],
+select {
+  width: 100%;
+  min-width: 0;
+  border: none;
+  border-radius: 16px;
+  padding: 13px 18px;
+  font: inherit;
+  color: var(--texto);
+  background-color: var(--fondo);
+}
+
+input[type="text"] {
+  flex: 1;
+  box-shadow: inset 5px 5px 10px var(--oscura), inset -5px -5px 10px var(--clara);
+}
+
+input[type="text"]::placeholder {
+  color: var(--suave);
+}
+
+input[aria-invalid="true"] {
+  outline: 2px solid var(--rojo);
+}
+
+/*select neumorfico con flecha propia*/
+select {
+  appearance: none;
+  padding-right: 40px;
+  cursor: pointer;
+  background: var(--fondo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234f5967' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 16px center;
+  box-shadow: 5px 5px 10px var(--oscura), -5px -5px 10px var(--clara);
+}
+
+/*botones: activos en relieve, desactivados planos y con borde discontinuo*/
+.boton {
+  border: 1px solid transparent;
+  border-radius: 14px;
+  padding: 10px 16px;
+  font: inherit;
+  font-weight: 700;
+  color: var(--texto);
+  background: var(--fondo);
+  cursor: pointer;
+  box-shadow: 5px 5px 10px var(--oscura), -5px -5px 10px var(--clara);
+}
+
+.boton.principal {
+  padding: 13px 22px;
+  color: var(--azul);
+}
+
+.boton:hover:not(:disabled) {
+  color: var(--azul);
+}
+
+.boton:active:not(:disabled) {
+  box-shadow: inset 4px 4px 8px var(--oscura), inset -4px -4px 8px var(--clara);
+}
+
+.boton:disabled,
+input:disabled,
+select:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+  border: 1px dashed var(--suave);
+}
+
+/*un robot por ia*/
+.escenario {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.robot {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/*mismo tamano y la misma sombra neumorfica para los tres*/
+.robot boop-face {
+  display: block;
+  padding: 8px;
+  border: 3px solid transparent;
+  border-radius: 50%;
+  background: var(--fondo);
+  box-shadow: 5px 5px 10px var(--oscura), -5px -5px 10px var(--clara);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease, filter 0.25s ease;
+}
+
+.robot figcaption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.85rem;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.robot figcaption span {
+  color: var(--suave);
+}
+
+/*etiquetas con texto: no se distingue solo por color*/
+.insignia {
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.insignia.moderadora {
+  color: var(--verde);
+  border: 1px solid var(--verde);
+}
+
+.insignia.habla {
+  visibility: hidden;
+  color: var(--clara);
+  background: var(--texto);
+}
+
+/*avatar del turno visible: elevado, mas grande y con borde; los demas atenuados*/
+.robot.activo boop-face {
+  transform: scale(1.12);
+  border-color: var(--texto);
+  box-shadow: 9px 9px 18px var(--oscura), -9px -9px 18px var(--clara);
+}
+
+.robot.activo .insignia.habla {
+  visibility: visible;
+}
+
+.robot.activo figcaption b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.robot.atenuado boop-face {
+  opacity: 0.55;
+  filter: grayscale(0.6);
+}
+
+.robot-openai b {
+  color: var(--azul);
+}
+
+.robot-mistral b {
+  color: var(--naranja);
+}
+
+.robot-deepseek b {
+  color: var(--verde);
+}
+
+/*filtro y navegacion*/
+.controles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+
+.filtro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border: none;
+}
+
+.filtro legend {
+  float: left;
+  margin-right: 4px;
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+/*radios como botones segmentados, el input sigue siendo el que recibe el foco*/
+.filtro label {
+  position: relative;
+  padding: 8px 14px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 4px 4px 8px var(--oscura), -4px -4px 8px var(--clara);
+}
+
+.filtro input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.filtro label:has(input:checked) {
+  color: var(--azul);
+  box-shadow: inset 4px 4px 8px var(--oscura), inset -4px -4px 8px var(--clara);
+}
+
+.filtro label:has(input:checked)::before {
+  content: "✓ ";
+}
+
+.filtro label:has(input:focus-visible) {
+  outline: 3px solid var(--foco);
+  outline-offset: 3px;
+}
+
+.filtro label:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+  box-shadow: none;
+  border: 1px dashed var(--suave);
+}
+
+.navegacion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.contador {
+  min-width: 8.5em;
+  text-align: center;
+  font-weight: 700;
+}
+
+/*zona de intervenciones*/
+.chat {
+  height: min(380px, 55vh);
+  min-height: 200px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 20px;
+  gap: 14px;
+  padding: 18px;
   border-radius: 20px;
   box-shadow: inset 6px 6px 12px var(--oscura), inset -6px -6px 12px var(--clara);
+}
+
+.vacio {
+  margin: auto;
+  color: var(--suave);
+  text-align: center;
 }
 
 /*mensajes*/
 .mensaje {
   flex-shrink: 0;
-  max-width: 78%;
+  max-width: 82%;
   padding: 12px 16px;
+  border: 2px solid transparent;
   border-radius: 18px;
-  line-height: 1.45;
   overflow-wrap: anywhere;
   box-shadow: 4px 4px 8px var(--oscura), -4px -4px 8px var(--clara);
 }
@@ -87,80 +509,73 @@ body {
 .info {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 4px 16px;
   margin-bottom: 4px;
   font-size: 0.85rem;
   font-weight: 700;
 }
 
 /*openai a la izquierda*/
-.openai {
+.mensaje.openai {
   align-self: flex-start;
   background: #d3e3fb;
   border-bottom-left-radius: 4px;
 }
 
-.openai .info {
-  color: var(--azul);
+.mensaje.openai .info {
+  color: #174a96;
 }
 
 /*mistral a la derecha*/
-.mistral {
+.mensaje.mistral {
   align-self: flex-end;
   background: #fde3cc;
   border-bottom-right-radius: 4px;
 }
 
-.mistral .info {
-  color: var(--naranja);
+.mensaje.mistral .info {
+  color: #8a3d00;
 }
 
-/*moderador centrado con borde verde*/
-.deepseek {
+/*deepseek en el centro (modo prueba)*/
+.mensaje.deepseek {
   align-self: center;
-  width: 92%;
-  max-width: 92%;
-  background: var(--fondo);
-  border: 2px solid var(--verde);
+  background: #e4ece8;
+  border-color: var(--verde);
 }
 
-.deepseek .info {
-  justify-content: center;
+.mensaje.deepseek .info {
   color: var(--verde);
 }
 
-.deepseek section {
-  margin-top: 10px;
+/*turno actual remarcado*/
+.mensaje.actual {
+  border-color: var(--texto);
 }
 
-.deepseek h3 {
-  font-size: 0.95rem;
-  color: var(--verde);
-  margin-bottom: 4px;
-}
-
-.deepseek ul {
-  padding-left: 20px;
-}
-
-.tema,
-.ollama {
-  align-self: center;
-  background: var(--fondo);
-}
-
+/*errores con su boton reintentar*/
 .error {
-  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 2px solid var(--rojo);
+  border-radius: 16px;
   background: #fbe3e1;
-  color: var(--rojo);
+  color: #8c1d18;
 }
 
 /*tres puntos animados*/
 .puntos {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  margin: auto;
   color: var(--suave);
+  font-weight: 600;
 }
 
 .puntos span {
@@ -188,135 +603,80 @@ body {
   }
 }
 
-.puntos b {
-  font-weight: 600;
-}
-
-/*input, select y boton*/
-.formulario {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.fila,
-.perfiles {
-  display: flex;
-  gap: 16px;
-}
-
-.campo {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--suave);
-}
-
-/*select neumorfico con flecha propia*/
-.campo select {
-  appearance: none;
-  border: none;
-  border-radius: 16px;
-  padding: 12px 40px 12px 18px;
-  font: inherit;
-  font-size: 1rem;
-  font-weight: 400;
-  color: var(--texto);
-  cursor: pointer;
-  background: var(--fondo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%2356606f' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 16px center;
-  box-shadow: 5px 5px 10px var(--oscura), -5px -5px 10px var(--clara);
-}
-
-.campo select:focus-visible {
-  outline: 2px solid var(--azul);
-  outline-offset: 2px;
-}
-
-.campo select:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-.formulario input,
-.formulario button {
-  border: none;
-  border-radius: 16px;
-  padding: 14px 20px;
-  font: inherit;
-  color: var(--texto);
-  background: var(--fondo);
-}
-
-.formulario input {
-  flex: 1;
-  min-width: 0;
-  box-shadow: inset 5px 5px 10px var(--oscura), inset -5px -5px 10px var(--clara);
-}
-
-.formulario input::placeholder {
-  color: var(--suave);
-}
-
-.formulario button {
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 5px 5px 10px var(--oscura), -5px -5px 10px var(--clara);
-}
-
-.formulario button:active {
-  box-shadow: inset 4px 4px 8px var(--oscura), inset -4px -4px 8px var(--clara);
-}
-
-.formulario input:focus-visible,
-.formulario button:focus-visible,
-.chat:focus-visible {
-  outline: 2px solid var(--azul);
-  outline-offset: 2px;
-}
-
-.formulario input:disabled,
-.formulario button:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-}
-
-/*movil*/
-@media (max-width: 520px) {
-  .card {
-    padding: 18px;
-    gap: 14px;
+/*movil, hasta unos 360 px*/
+@media (max-width: 560px) {
+  body {
+    padding: 12px;
   }
 
-  .chat {
+  .card {
+    padding: 16px;
+    gap: 18px;
+    border-radius: 22px;
+  }
+
+  .zona {
     padding: 14px;
   }
 
-  .mensaje {
-    max-width: 90%;
-  }
-
-  .formulario,
   .fila,
   .perfiles {
-    gap: 10px;
-  }
-
-  .perfiles {
     flex-direction: column;
+    gap: 12px;
   }
 
-  .formulario input,
-  .formulario button {
-    padding: 12px 14px;
+  .mensaje {
+    max-width: 94%;
+  }
+
+  .controles,
+  .navegacion {
+    justify-content: center;
+  }
+
+  .contador {
+    order: -1;
+    width: 100%;
+  }
+
+  /*avatares mas pequenos y en fila justo encima del chat*/
+  .intervenciones .controles {
+    order: 1;
+  }
+
+  .intervenciones .escenario {
+    order: 2;
+    gap: 6px;
+  }
+
+  .intervenciones .chat {
+    order: 3;
+  }
+
+  .intervenciones .zona-error {
+    order: 4;
+  }
+
+  .robot boop-face {
+    padding: 5px;
+  }
+
+  .robot figcaption {
+    font-size: 0.78rem;
   }
 }
 
+/*sin animaciones: el resaltado se mantiene con borde, tamano y etiqueta*/
 @media (prefers-reduced-motion: reduce) {
   .puntos span {
+    animation: none;
+  }
+
+  .robot boop-face {
+    transition: none;
+  }
+
+  .fondo span {
     animation: none;
   }
 }

@@ -1,176 +1,204 @@
 # Pruebas de debate-ia
 
-Antes de empezar:
+## Preparación
 
-1. Copia `.env.example` a `.env` (si no existe) y pega tus keys en `OPENAI_API_KEY` y `MISTRAL_API_KEY`.
-2. Arranca Ollama y descarga el modelo del moderador:
-   ```
-   ollama serve
-   ollama pull deepseek-r1:8b
-   ```
-3. Arranca el servidor en otra terminal: `npm start` (o `node server.js`). Al arrancar carga el modelo de Ollama en memoria y lo registra con una línea `ollama  precarga ok`. Si Ollama está parado sale `precarga ERROR ECONNREFUSED`, pero el servidor sigue funcionando.
+**En local**
 
-Todas las pruebas se hacen contra `http://localhost:3000`. Cada una tiene dos versiones:
+1. `npm install`
+2. Crea `.env` a partir de `.env.example` y pega `OPENAI_API_KEY` y `MISTRAL_API_KEY`.
+3. Arranca Ollama y descarga el modelo: `ollama serve` y `ollama pull deepseek-r1:8b`.
+4. `npm start` y abre `http://localhost:3000`. Los logs salen en esa terminal.
 
-- **bash / Git Bash**: `curl`.
-- **PowerShell**: `curl.exe` (en PowerShell 5.1, `curl` a secas es un alias de `Invoke-WebRequest`).
-  Para no pelearse con las comillas del JSON, el body se guarda primero en un archivo y se envía con `--data-binary "@archivo"`.
+**En Vercel** se usa la URL del despliegue (por ejemplo `https://debate-daw-3.vercel.app`) en lugar de `http://localhost:3000`. Los logs se ven en *Vercel → proyecto → Logs*. Para la moderación, tu Ollama tiene que estar accesible por un túnel y su URL en la variable `OLLAMA_URL` (ver la prueba 3).
 
-Con `-i` se ve el código HTTP de la respuesta.
+Cada prueba con curl tiene dos versiones: **bash** (`curl`) y **PowerShell** (`curl.exe`; en PowerShell 5.1 `curl` es un alias de `Invoke-WebRequest`). En PowerShell el body se guarda en un archivo para no pelearse con las comillas. `-i` muestra el código HTTP.
+
+Formato de los logs, una línea por llamada, con la expresión que eligió el modelo (o `texto-bruto` si no devolvió JSON válido y se usó `idle`):
+```
+[17:42:01] openai  turno 1 ok ponder 1.9s
+[17:42:02] mistral turno 1 ok wary 1.0s
+[17:42:40] ollama  moderacion ok ponder 26.6s
+[17:42:40] ollama  moderacion ERROR ECONNREFUSED 0.0s
+```
 
 ---
 
-## 1. Debate completo
+## 1. Personalidades: misma pregunta, cambiando solo una
 
-**bash**
-```bash
-curl -i -X POST http://localhost:3000/api/debate \
-  -H "Content-Type: application/json" \
-  -d '{"pregunta":"¿Debería la IA sustituir los exámenes escritos?","perfilOpenai":"optimista","perfilMistral":"esceptico"}'
-```
-
-**PowerShell**
-```powershell
-'{"pregunta":"¿Debería la IA sustituir los exámenes escritos?","perfilOpenai":"optimista","perfilMistral":"esceptico"}' | Out-File -Encoding utf8 body.json
-curl.exe -i -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" --data-binary "@body.json"
-```
-
-**Qué debe verse**
-
-- Respuesta `200` con `pregunta`, `perfiles`, un array `turnos` con 10 elementos (turnos 1 a 5, alternando `openai` y `mistral`; el 5 de cada uno es su opinión final) y un campo `moderacion` separado:
-  ```json
-  "moderacion": { "participante": "deepseek", "acuerdos": [...], "desacuerdos": [...], "cuestionAbierta": "..." }
-  ```
-  (si r1 no devuelve JSON válido, `moderacion` trae `textoBruto` con el texto tal cual).
-- En la terminal del servidor, una línea por llamada de los tres proveedores:
-  ```
-  [17:42:01] openai  turno 1 ok 1.3s
-  [17:42:03] mistral turno 1 ok 1.1s
-  ...
-  [17:42:14] mistral turno 5 ok 1.0s
-  [17:42:50] ollama  moderacion ok 36.2s
-  ```
-- En el navegador (`http://localhost:3000`): turnos de OpenAI a la izquierda y de Mistral a la derecha con nombre, perfil y contador x/5, y al final el bloque verde de DeepSeek con acuerdos, desacuerdos y cuestión abierta.
-
----
-
-## 2. Personalidades
-
-Se repite la misma pregunta cambiando **solo** el perfil de OpenAI (de `optimista` a `filosofo`) y se comparan los textos de `openai` en los dos resultados.
+Pregunta: «¿Debería prohibirse el uso de IA en las pruebas prácticas de programación?». Primero OpenAI *Analítica* contra Mistral *Escéptica*; después solo cambia OpenAI a *Empática*.
 
 **bash**
 ```bash
 curl -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" \
-  -d '{"pregunta":"¿Es buena idea la semana laboral de 4 días?","perfilOpenai":"optimista","perfilMistral":"pragmatico"}'
+  -d '{"pregunta":"¿Debería prohibirse el uso de IA en las pruebas prácticas de programación?","perfilOpenai":"analitica","perfilMistral":"esceptica"}'
 
 curl -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" \
-  -d '{"pregunta":"¿Es buena idea la semana laboral de 4 días?","perfilOpenai":"filosofo","perfilMistral":"pragmatico"}'
+  -d '{"pregunta":"¿Debería prohibirse el uso de IA en las pruebas prácticas de programación?","perfilOpenai":"empatica","perfilMistral":"esceptica"}'
 ```
 
 **PowerShell**
 ```powershell
-'{"pregunta":"¿Es buena idea la semana laboral de 4 días?","perfilOpenai":"optimista","perfilMistral":"pragmatico"}' | Out-File -Encoding utf8 a.json
-'{"pregunta":"¿Es buena idea la semana laboral de 4 días?","perfilOpenai":"filosofo","perfilMistral":"pragmatico"}' | Out-File -Encoding utf8 b.json
+'{"pregunta":"¿Debería prohibirse el uso de IA en las pruebas prácticas de programación?","perfilOpenai":"analitica","perfilMistral":"esceptica"}' | Out-File -Encoding utf8 a.json
+'{"pregunta":"¿Debería prohibirse el uso de IA en las pruebas prácticas de programación?","perfilOpenai":"empatica","perfilMistral":"esceptica"}' | Out-File -Encoding utf8 b.json
 curl.exe -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" --data-binary "@a.json"
 curl.exe -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" --data-binary "@b.json"
 ```
 
-Los perfiles disponibles se consultan con `curl http://localhost:3000/api/perfiles` (`curl.exe` en PowerShell): devuelve solo `id` y `nombre`.
+Para la síntesis, se envían a `/api/moderacion` la pregunta y los `turnos` recibidos:
+```bash
+curl -X POST http://localhost:3000/api/moderacion -H "Content-Type: application/json" \
+  -d '{"pregunta":"...","turnos":[ ...los 10 turnos de la respuesta anterior... ]}'
+```
 
-**Qué debe verse**: con `optimista`, OpenAI defiende la idea con entusiasmo; con `filosofo`, habla de valores y hace preguntas de fondo. Mistral mantiene su tono pragmático, aunque responde a lo que dice cada versión de OpenAI.
+**En el navegador**: escribe la pregunta, elige las dos personalidades (la descripción aparece debajo de cada select) y pulsa *Debatir*. Repite cambiando solo el select de OpenAI.
 
-**Cómo funciona**
+**Qué debe verse**
 
-1. El perfil llega en el body como un id (`perfilOpenai`, `perfilMistral`).
-2. El servidor lo valida contra `perfiles.js` con `buscarPerfil(id)` antes de llamar a ningún modelo; si no existe devuelve 400.
-3. En cada turno, el `system` de ese perfil (más las normas del debate y el número de intervención) se envía como primer mensaje con `role: "system"`. Después va el historial: lo que dijo ese participante como `assistant` y lo que dijo el rival como `user`. El frontend nunca ve ni envía el texto del prompt, solo el id.
+- Las dos respuestas son `200` con 10 turnos (`turno` 1 a 5, alternando `openai` y `mistral`).
+- Con *Analítica*, OpenAI separa el problema en partes («hay que distinguir entre medir conocimientos y medir el uso de herramientas») y dice qué supone. Con *Empática*, habla de cómo afecta a los alumnos y a los profesores (ansiedad, desigualdad de acceso, preparación para el trabajo).
+- Mistral sigue siendo escéptico en los dos casos (pide evidencias, busca contraejemplos), pero responde a argumentos distintos, así que su texto también cambia.
+- Cómo llega la personalidad al modelo: el id viaja en el body (`perfilOpenai`), el servidor lo valida contra `perfiles.js` antes de llamar a nadie y añade su `system` como primer mensaje con `role: "system"` en cada turno. El navegador solo conoce el id, el nombre y la descripción (`GET /api/perfiles`).
 
 ---
 
-## 3. Entrada inválida
+## 2. Entrada inválida → 400 sin llamadas a modelos
 
 **bash**
 ```bash
-#pregunta vacía (solo espacios)
+#pregunta vacía o solo espacios
 curl -i -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" \
-  -d '{"pregunta":"   ","perfilOpenai":"optimista","perfilMistral":"esceptico"}'
+  -d '{"pregunta":"   ","perfilOpenai":"analitica","perfilMistral":"esceptica"}'
 
-#perfil inexistente
+#personalidad que no existe
 curl -i -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" \
-  -d '{"pregunta":"¿Café o té?","perfilOpenai":"pirata","perfilMistral":"esceptico"}'
+  -d '{"pregunta":"¿Café o té?","perfilOpenai":"pirata","perfilMistral":"esceptica"}'
+
+#moderación sin turnos
+curl -i -X POST http://localhost:3000/api/moderacion -H "Content-Type: application/json" \
+  -d '{"pregunta":"¿Café o té?","turnos":[]}'
 ```
 
 **PowerShell**
 ```powershell
-'{"pregunta":"   ","perfilOpenai":"optimista","perfilMistral":"esceptico"}' | Out-File -Encoding utf8 vacia.json
+'{"pregunta":"   ","perfilOpenai":"analitica","perfilMistral":"esceptica"}' | Out-File -Encoding utf8 vacia.json
 curl.exe -i -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" --data-binary "@vacia.json"
 
-'{"pregunta":"¿Café o té?","perfilOpenai":"pirata","perfilMistral":"esceptico"}' | Out-File -Encoding utf8 perfil.json
+'{"pregunta":"¿Café o té?","perfilOpenai":"pirata","perfilMistral":"esceptica"}' | Out-File -Encoding utf8 perfil.json
 curl.exe -i -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" --data-binary "@perfil.json"
+
+'{"pregunta":"¿Café o té?","turnos":[]}' | Out-File -Encoding utf8 sinturnos.json
+curl.exe -i -X POST http://localhost:3000/api/moderacion -H "Content-Type: application/json" --data-binary "@sinturnos.json"
 ```
 
 **Qué debe verse**
 
-- `HTTP/1.1 400 Bad Request` con `{"error":"la pregunta no puede estar vacía"}`.
-- `HTTP/1.1 400 Bad Request` con `{"error":"perfil desconocido: pirata"}`.
-- En la terminal del servidor **no aparece ninguna línea nueva**: la validación ocurre antes de cualquier llamada a un modelo.
+- `400` con `{"error":"la pregunta no puede estar vacía"}`.
+- `400` con `{"error":"perfil desconocido: pirata"}`.
+- `400` con `{"error":"no hay turnos que moderar"}`.
+- En los logs **no aparece ninguna línea nueva**: la validación va antes de cualquier llamada.
+- En el navegador, con la pregunta vacía o solo espacios, no se hace ninguna petición: aparece el aviso rojo debajo del campo y el foco vuelve al campo.
 
 ---
 
-## 4. Ollama no disponible
+## 3. Ollama apagado → error en la fase de moderación y reintento
 
-1. Para Ollama: cierra la terminal de `ollama serve` o, en Windows, sal de Ollama desde el icono de la bandeja (o `taskkill /IM ollama.exe /F` y `taskkill /IM "ollama app.exe" /F`).
-2. Lanza el mismo debate de la prueba 1.
+**En local**: cierra Ollama (icono de la bandeja → *Quit Ollama*).
+
+**En Vercel**: Ollama corre en tu ordenador y Vercel llega a él por un túnel. Arráncalo así y pon la URL que te dé en `OLLAMA_URL` (Vercel → *Settings → Environment Variables*, y *Redeploy*):
+```powershell
+ngrok http 11434 --host-header="localhost:11434"
+#o con cloudflare:
+cloudflared tunnel --url http://localhost:11434 --http-host-header localhost:11434
+```
+Para la prueba, cierra Ollama **o** el túnel.
+
+Lanza un debate en el navegador (o llama a `/api/moderacion` como en la prueba 1).
 
 **Qué debe verse**
 
-- Los 10 turnos de OpenAI y Mistral se hacen (salen en los logs) y al llegar a la moderación:
-  ```
-  [17:42:40] ollama  moderacion ERROR ECONNREFUSED 0.0s
-  ```
-- Respuesta `HTTP/1.1 503 Service Unavailable`:
+- El debate se muestra con normalidad (la fase de debate no necesita Ollama).
+- En la zona de síntesis aparece «Error en la fase de moderación · ollama» con el mensaje y un botón **Reintentar**.
+- La respuesta de `/api/moderacion` es `503`:
   ```json
-  {"error":"ollama no disponible","detalle":"ejecuta ollama serve","fase":"moderacion"}
+  {"error":"ollama no disponible","detalle":"ejecuta ollama serve","fase":"moderacion","proveedor":"ollama"}
   ```
-- En el navegador, la card muestra el error con `fase moderacion`.
+  Con túnel, `detalle` cambia: «el túnel no llega a ollama…» si el túnel responde pero Ollama no, o «comprueba que el túnel de OLLAMA_URL está abierto…» si el túnel ya no existe. Si en Vercel no has puesto `OLLAMA_URL`, dice «configura OLLAMA_URL en Vercel…».
+- Log: `ollama  moderacion ERROR ECONNREFUSED` (local), `ERROR TUNEL` (túnel sin Ollama) o `ERROR ENOTFOUND` (túnel caducado).
+- Enciende Ollama (y el túnel) y pulsa **Reintentar**: solo se repite la moderación (en los logs sale una única línea `ollama  moderacion ok`, ninguna de `openai` ni `mistral`) y aparece la síntesis.
 
-3. Arranca de nuevo Ollama (`ollama serve`) y repite la petición: ahora responde `200`, el debate se completa con la síntesis de DeepSeek y el log muestra `ollama  moderacion ok`.
-
----
-
-## Otros errores controlados
-
-| Caso | Código | Body |
-|---|---|---|
-| Falla OpenAI o Mistral (key mal, sin saldo, sin conexión…) | 502 | `{"error":"fallo en openai","detalle":"...","fase":"debate","turno":N}` |
-| OpenAI o Mistral tardan más de 30 s | 504 | mismo formato, `detalle` indica el tiempo agotado |
-| Ollama tarda más de 120 s | 504 | `{"error":"fallo en ollama","detalle":"...","fase":"moderacion"}` |
-| El modelo `deepseek-r1:8b` no está descargado | 502 | `detalle` sugiere `ollama pull deepseek-r1:8b` |
-
-Las API keys nunca aparecen en las respuestas ni en los logs: solo se leen del `.env`, que está en el `.gitignore`.
+Si lo que falla es el debate (por ejemplo una key mal puesta), el error sale en la zona de intervenciones con la fase, el proveedor y el turno (`502`, o `504` si se agotan los 30 s), y **Reintentar** repite el debate con la misma pregunta y las mismas personalidades.
 
 ---
 
-## 5. Moderación desde el navegador (app en Vercel)
+## 4. Navegación con teclado de un debate completo
 
-En Vercel, `/api/debate` se ejecuta en un servidor de Vercel: allí `localhost:11434` es esa máquina, no tu ordenador, así que no hay Ollama. Por eso, cuando la página **no** se abre desde `localhost`, el frontend envía `"moderacion": "navegador"`: el servidor devuelve solo los turnos (`moderacion: null` y `nombresPerfil`) y es tu navegador el que llama a `http://localhost:11434/api/chat` (código en `public/ollama.js` y `public/moderacion.js`).
+Sin usar el ratón:
 
-**Permitir a Ollama tu dominio de Vercel (CORS)**, en PowerShell:
-```powershell
-setx OLLAMA_ORIGINS "https://debate-daw-3.vercel.app"
+1. `Tab` hasta **Pregunta del debate**, escribe la pregunta.
+2. `Tab` hasta **Debatir** y `Tab` a los dos select: cambia la personalidad con las flechas `↑` `↓`; la descripción de debajo se actualiza.
+3. Vuelve a la pregunta (`Shift+Tab`) y pulsa `Enter`. Mientras se genera, el formulario está desactivado y el estado dice «Generando el debate…».
+4. Cuando llegan los turnos empieza la reproducción automática (un turno cada 3 s). `Tab` hasta **Pausar** y pulsa `Enter` o `Espacio`; el foco pasa a **Reproducir**.
+5. **Anterior** / **Siguiente** con `Enter`. El contador muestra «Turno x de 10». En el primer turno *Anterior* queda desactivado (plano, con borde discontinuo) y el foco salta a otro botón activo.
+6. Filtro **Mostrar**: `Tab` hasta el grupo y flechas `←` `→` para elegir Todos / OpenAI / Mistral. Con OpenAI el contador pasa a «Turno x de 5» y solo se ven sus intervenciones.
+7. `Tab` hasta la zona de intervenciones: con las flechas `←` `→` también se avanza y retrocede.
+8. La síntesis aparece en su zona con borde verde: acuerdos, desacuerdos y cuestión abierta.
+9. Si hay error, el foco va al botón **Reintentar**.
+
+En todo momento el elemento con foco tiene un contorno azul visible. Con un lector de pantalla se anuncian el estado, los errores y cada cambio de turno («Turno 3 de 10: OpenAI, Analítica»).
+
+Al lanzar otro debate se reinician el turno, el filtro (vuelve a Todos) y la reproducción.
+
+Para comprobar la vista estrecha: herramientas de desarrollo → modo dispositivo → 360 px de ancho. Todo se apila en una columna y no hay scroll horizontal.
+
+---
+
+## 5. Los 28 estados de BoopFace (modo prueba)
+
+En la zona de configuración pulsa **Probar los 28 estados**. No hace ninguna petición: en *DevTools → Network* no aparece ninguna llamada a `/api`.
+
+**Qué debe verse**
+
+- El contador marca «Turno 1 de 28» y empieza la reproducción automática.
+- Cada turno dice en el texto el nombre de su expresión («Expresión «wary»: dudas de una afirmación del rival.») y la cabecera de la burbuja la repite (`turno 10/28 · wary`).
+- Los turnos se reparten entre los tres avatares (OpenAI 10, Mistral 9, DeepSeek 9); los de DeepSeek salen centrados con borde verde.
+- En cada turno el avatar que habla se resalta (más grande, con borde y la etiqueta «Hablando») y hace la expresión del texto. Los de espera (`waiting-spin`, `waiting-wrap`, `waiting-wave`) se lanzan con `play()` una sola vez.
+- La consola no muestra errores: los 28 nombres existen en BoopFace 0.9.2.
+- Usa la misma navegación que el debate real (Anterior, Siguiente, filtro, Reproducir/Pausar).
+
+## 6. Debate real y expresión decidida por el modelo
+
+Pregunta: «¿Debería prohibirse el uso de IA en las pruebas prácticas de programación?».
+
+1. Abre *DevTools → Network* y lanza el debate.
+2. Mientras se genera, los avatares de OpenAI y Mistral están en espera; mientras DeepSeek prepara la conclusión, el suyo.
+3. Abre la petición `debate` → *Response*. Cada turno tiene esta forma:
+   ```json
+   { "turno": 2, "modelo": "mistral", "personalidad": "esceptica", "texto": "...", "expresion": "wary" }
+   ```
+   `modelo` y `personalidad` los pone el servidor; `expresion` la elige el modelo (en los logs: `mistral turno 2 ok wary 1.0s`). Si el modelo no devuelve JSON, el log dice `ok texto-bruto` y la expresión es `idle`.
+4. Abre la petición `moderacion` → *Response*: `{"moderacion": {"modelo": "deepseek", "acuerdos": [...], "desacuerdos": [...], "cuestionAbierta": "...", "expresion": "ponder"}}`.
+5. Al terminar, la página baja con scroll suave hasta la síntesis y el avatar de DeepSeek hace su `expresion`.
+
+Con curl se ve lo mismo:
+```bash
+curl -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" \
+  -d '{"pregunta":"¿Debería prohibirse el uso de IA en las pruebas prácticas de programación?","perfilOpenai":"analitica","perfilMistral":"esceptica"}'
 ```
-Cierra Ollama desde el icono de la bandeja y ábrelo de nuevo (o vuelve a lanzar `ollama serve` en una terminal nueva) para que lea la variable.
 
-**Comprobarlo**:
-```powershell
-curl.exe -i -X OPTIONS http://localhost:11434/api/chat -H "Origin: https://debate-daw-3.vercel.app" -H "Access-Control-Request-Method: POST"
-```
-- Sin configurar: `403 Forbidden`, sin cabecera `Access-Control-Allow-Origin`.
-- Configurado: `204 No Content` con `Access-Control-Allow-Origin: https://debate-daw-3.vercel.app`.
+## 7. Avanzar y retroceder
 
-**Probar el modo navegador con curl** (el servidor no llama a Ollama):
-```powershell
-'{"pregunta":"¿Café o té?","perfilOpenai":"optimista","perfilMistral":"esceptico","moderacion":"navegador"}' | Out-File -Encoding utf8 nav.json
-curl.exe -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" --data-binary "@nav.json"
-```
-Debe responder `200` con `"moderacion": null` y en los logs solo aparecen las líneas de `openai` y `mistral`.
+- Pulsa **Pausar** y luego **Siguiente** varias veces: en cada turno el avatar de ese turno hace la expresión que aparece en su burbuja.
+- Pulsa **Anterior**: la expresión que se reproduce es la del turno que queda a la vista, no la del que se acaba de dejar.
+- Cambia el filtro a OpenAI o Mistral: se reproduce la expresión del turno que se muestra con el filtro.
+- Si un avatar está en espera y cambias a un turno suyo, deja de esperar y hace la expresión del turno. Al lanzar otro debate todos vuelven al reposo.
+
+## 8. Movimiento reducido
+
+Actívalo en el sistema (Windows: *Configuración → Accesibilidad → Efectos visuales → Efectos de animación* desactivado) o en *DevTools → Rendering → Emulate CSS prefers-reduced-motion: reduce*, y recarga.
+
+**Qué debe verse**
+
+- El fondo queda estático (sin formas que se muevan).
+- Los avatares usan `motion="reduce"` y no hay transición al cambiar de turno, pero el resaltado se mantiene: el avatar activo sigue más grande, con borde, el nombre subrayado y la etiqueta «Hablando».
+- El nombre y la personalidad del turno activo siguen visibles bajo el avatar y en la burbuja.
+- Al terminar la moderación la página salta a la síntesis sin animación.

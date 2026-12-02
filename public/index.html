@@ -8,40 +8,124 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
+  <!--fondo decorativo: formas difuminadas que se mueven despacio-->
+  <div class="fondo" aria-hidden="true"><span></span><span></span><span></span></div>
+
   <main class="card">
-    <!--titulo y estado-->
+    <!--titulo y estado general-->
     <header class="cabecera">
       <h1>Debate IA</h1>
-      <p id="estado" role="status">Escribe un tema para empezar</p>
+      <p id="estado" class="estado" role="status" aria-live="polite">Cargando personalidades...</p>
     </header>
 
-    <!--mensajes del debate-->
-    <section id="chat" class="chat" role="log" tabindex="0" aria-label="Mensajes del debate"></section>
+    <!--zona 1: configuracion-->
+    <section class="zona configuracion" aria-labelledby="titulo-configuracion">
+      <h2 id="titulo-configuracion">Configuración</h2>
+      <form id="formulario" class="formulario" novalidate>
+        <div class="campo">
+          <label for="entrada">Pregunta del debate</label>
+          <div class="fila">
+            <input id="entrada" type="text" maxlength="500" autocomplete="off"
+              placeholder="Escribe una pregunta para el debate" aria-describedby="error-pregunta">
+            <button id="boton" class="boton principal" type="submit">Debatir</button>
+          </div>
+          <p id="error-pregunta" class="aviso" aria-live="polite"></p>
+        </div>
 
-    <!--formulario-->
-    <form id="formulario" class="formulario">
-      <!--perfil de cada participante-->
-      <div class="perfiles">
-        <label class="campo">
-          <span>Perfil de OpenAI</span>
-          <select id="perfilOpenai" disabled></select>
-        </label>
-        <label class="campo">
-          <span>Perfil de Mistral</span>
-          <select id="perfilMistral" disabled></select>
-        </label>
+        <div class="perfiles">
+          <div class="campo">
+            <label for="perfilOpenai">Personalidad de OpenAI</label>
+            <select id="perfilOpenai" aria-describedby="desc-openai" disabled></select>
+            <p id="desc-openai" class="descripcion"></p>
+          </div>
+          <div class="campo">
+            <label for="perfilMistral">Personalidad de Mistral</label>
+            <select id="perfilMistral" aria-describedby="desc-mistral" disabled></select>
+            <p id="desc-mistral" class="descripcion"></p>
+          </div>
+        </div>
+
+        <!--debate de ejemplo local con las 28 expresiones, sin llamar a la api-->
+        <div class="fila-prueba">
+          <button id="prueba" class="boton" type="button" aria-describedby="desc-prueba">Probar los 28 estados</button>
+          <p id="desc-prueba" class="descripcion">Carga un debate de ejemplo, sin llamar a ninguna API, con un turno por cada expresión.</p>
+        </div>
+      </form>
+    </section>
+
+    <!--zona 2: intervenciones-->
+    <section class="zona intervenciones" aria-labelledby="titulo-intervenciones">
+      <h2 id="titulo-intervenciones">Intervenciones</h2>
+
+      <!--un robot para cada ia-->
+      <!--mismo tamano y sombra; distintos en skin, color y redondez de cabeza (script.js)-->
+      <div class="escenario" aria-hidden="true">
+        <figure id="fig-openai" class="robot robot-openai">
+          <boop-face id="robot-openai" size="72" skin="102" color="#1f5fbf" auto-sleep="0" motion="auto"></boop-face>
+          <figcaption>
+            <b>OpenAI</b>
+            <span id="cap-openai">&nbsp;</span>
+            <em class="insignia habla">Hablando</em>
+          </figcaption>
+        </figure>
+        <figure id="fig-deepseek" class="robot robot-deepseek">
+          <boop-face id="robot-deepseek" size="72" skin="103" color="#1b7340" auto-sleep="0" motion="auto"></boop-face>
+          <figcaption>
+            <b>DeepSeek</b>
+            <em class="insignia moderadora">Moderadora</em>
+            <em class="insignia habla">Hablando</em>
+          </figcaption>
+        </figure>
+        <figure id="fig-mistral" class="robot robot-mistral">
+          <boop-face id="robot-mistral" size="72" skin="105" color="#a84a00" auto-sleep="0" motion="auto"></boop-face>
+          <figcaption>
+            <b>Mistral</b>
+            <span id="cap-mistral">&nbsp;</span>
+            <em class="insignia habla">Hablando</em>
+          </figcaption>
+        </figure>
       </div>
 
-      <div class="fila">
-        <input id="entrada" type="text" maxlength="500" autocomplete="off"
-          placeholder="Escribe una pregunta para el debate" aria-label="Pregunta del debate">
-        <button id="boton" type="submit">Debatir</button>
+      <!--filtro y navegacion sobre los datos ya recibidos-->
+      <div class="controles">
+        <fieldset class="filtro">
+          <legend>Mostrar</legend>
+          <label><input type="radio" name="filtro" value="todos" checked disabled> Todos</label>
+          <label><input type="radio" name="filtro" value="openai" disabled> OpenAI</label>
+          <label><input type="radio" name="filtro" value="mistral" disabled> Mistral</label>
+        </fieldset>
+
+        <div class="navegacion">
+          <button id="anterior" class="boton" type="button" disabled>Anterior</button>
+          <p id="contador" class="contador" aria-live="polite">Turno 0 de 0</p>
+          <button id="siguiente" class="boton" type="button" disabled>Siguiente</button>
+          <button id="reproducir" class="boton" type="button" disabled>Reproducir</button>
+          <button id="pausar" class="boton" type="button" disabled>Pausar</button>
+        </div>
       </div>
-    </form>
+
+      <div id="chat" class="chat" tabindex="0" role="region" aria-label="Intervenciones del debate (flechas izquierda y derecha para navegar)">
+        <p class="vacio">Aún no hay intervenciones.</p>
+      </div>
+      <div id="error-debate" class="zona-error" aria-live="polite"></div>
+    </section>
+
+    <!--zona 3: sintesis de la moderadora-->
+    <section id="zona-sintesis" class="zona sintesis" aria-labelledby="titulo-sintesis">
+      <h2 id="titulo-sintesis">Síntesis de la moderadora (DeepSeek)</h2>
+      <div id="sintesis" aria-live="polite">
+        <p class="vacio">La conclusión aparecerá cuando termine el debate.</p>
+      </div>
+    </section>
   </main>
 
-  <script src="moderacion.js"></script>
-  <script src="ollama.js"></script>
+  <script src="catalogo.js"></script>
   <script src="script.js"></script>
+  <!--boopface copiado en public/vendor, sin depender de un cdn-->
+  <script type="module">
+    import './vendor/boopface/boopface.js';
+    //con el componente ya cargado se aplica la redondez y el tamano
+    window.prepararRobots();
+  </script>
 </body>
 </html>

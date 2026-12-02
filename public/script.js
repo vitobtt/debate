@@ -1,68 +1,287 @@
-const chat = document.getElementById('chat');
 const estado = document.getElementById('estado');
 const formulario = document.getElementById('formulario');
 const entrada = document.getElementById('entrada');
 const boton = document.getElementById('boton');
+const botonPrueba = document.getElementById('prueba');
+const errorPregunta = document.getElementById('error-pregunta');
 const selectOpenai = document.getElementById('perfilOpenai');
 const selectMistral = document.getElementById('perfilMistral');
+const chat = document.getElementById('chat');
+const errorDebate = document.getElementById('error-debate');
+const zonaSintesis = document.getElementById('zona-sintesis');
+const sintesis = document.getElementById('sintesis');
+const contador = document.getElementById('contador');
+const anterior = document.getElementById('anterior');
+const siguiente = document.getElementById('siguiente');
+const reproducir = document.getElementById('reproducir');
+const pausar = document.getElementById('pausar');
+const radiosFiltro = document.querySelectorAll('input[name="filtro"]');
 
 const TURNOS = 5;
-const PAUSA = 700; //ms entre turnos al pintarlos
+const PASO = 3000; //ms entre turnos al reproducir
+const NOMBRES = { openai: 'OpenAI', mistral: 'Mistral', deepseek: 'DeepSeek' };
 
-const NOMBRES = { openai: 'OpenAI', mistral: 'Mistral' };
+let perfilesPorId = {}; //id -> { nombre, descripcion }
+let ultimaPeticion = null; //para reintentar con la misma pregunta y personalidades
+let debate = null; //respuesta de /api/debate o debate de prueba
+let posicion = 0; //intervenciones visibles que se muestran
+let filtro = 'todos';
+let temporizador = null;
+let ocupado = false;
 
-//nombre de cada perfil por su id
-let nombrePerfil = {};
+//---avatares---
 
-//en local modera el servidor; desplegada (vercel) modera el navegador contra el ollama del usuario
-const MODERA_NAVEGADOR = !['localhost', '127.0.0.1'].includes(location.hostname);
+//identidad de cada avatar: la skin va en el html, la redondez de cabeza aqui
+const ROBOTS = {
+  openai: { redondez: 25 },
+  mistral: { redondez: 95 },
+  deepseek: { redondez: 60 }
+};
+const estrecha = window.matchMedia('(max-width: 560px)');
+const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-function bajarScroll() {
+//mismo tamano para los tres, mas pequenos en pantalla estrecha
+function ajustarRobots() {
+  for (const id of Object.keys(ROBOTS)) {
+    const robot = document.getElementById('robot-' + id);
+    robot.setAttribute('size', estrecha.matches ? '48' : '72');
+    robot.setAttribute('motion', sinMovimiento.matches ? 'reduce' : 'auto');
+  }
+  //al cambiar el ancho el turno actual sigue a la vista
   chat.scrollTop = chat.scrollHeight;
 }
 
-function esperar(ms) {
-  return new Promise((resolver) => setTimeout(resolver, ms));
+//lo llama el script module cuando boopface ya esta definido
+window.prepararRobots = function () {
+  for (const [id, config] of Object.entries(ROBOTS)) {
+    const robot = document.getElementById('robot-' + id);
+    if (typeof robot.setHeadRoundness === 'function') robot.setHeadRoundness(config.redondez);
+  }
+  ajustarRobots();
+};
+estrecha.addEventListener('change', ajustarRobots);
+sinMovimiento.addEventListener('change', ajustarRobots);
+
+//resalta el avatar del turno visible y atenua los demas; null quita el resaltado
+function resaltar(activo) {
+  for (const id of Object.keys(ROBOTS)) {
+    const figura = document.getElementById('fig-' + id);
+    figura.classList.toggle('activo', id === activo);
+    figura.classList.toggle('atenuado', !!activo && id !== activo);
+  }
 }
 
-//crea una burbuja, textContent evita que se ejecute html
-function pintarMensaje(clase, nombre, texto, contador) {
+//accion sobre un avatar; si boopface no ha cargado no pasa nada
+function gesto(id, accion, opciones) {
+  const robot = document.getElementById('robot-' + id);
+  if (!robot || typeof robot.play !== 'function') return;
+  try {
+    let resultado;
+    if (accion === 'esperar') resultado = robot.startWaiting(opciones);
+    else if (accion === 'parar') resultado = robot.stopWaiting();
+    else if (accion === 'reposo') resultado = robot.reset();
+    else resultado = robot.play(accion);
+    Promise.resolve(resultado).catch(() => {});
+  } catch {
+    //una animacion fallida no debe romper el debate
+  }
+}
+
+//---textos---
+
+function nombrePerfil(id) {
+  if (id === 'moderadora') return 'Moderadora';
+  return (perfilesPorId[id] && perfilesPorId[id].nombre) || id;
+}
+
+//descripcion bajo cada select y personalidad bajo cada avatar
+function actualizarPerfiles() {
+  document.getElementById('desc-openai').textContent = perfilesPorId[selectOpenai.value]?.descripcion || '';
+  document.getElementById('desc-mistral').textContent = perfilesPorId[selectMistral.value]?.descripcion || '';
+  document.getElementById('cap-openai').textContent = nombrePerfil(selectOpenai.value);
+  document.getElementById('cap-mistral').textContent = nombrePerfil(selectMistral.value);
+}
+
+//parrafo de texto, textContent evita que se ejecute html
+function parrafo(clase, texto) {
+  const p = document.createElement('p');
+  if (clase) p.className = clase;
+  p.textContent = texto;
+  return p;
+}
+
+//indicador de carga con tres puntos
+function cargando(texto) {
+  const caja = document.createElement('div');
+  caja.className = 'puntos';
+  caja.append(parrafo('', texto));
+  for (let i = 0; i < 3; i++) caja.append(document.createElement('span'));
+  return caja;
+}
+
+//---navegacion: la misma para el debate real y el modo prueba---
+
+function visibles() {
+  if (!debate) return [];
+  return filtro === 'todos' ? debate.turnos : debate.turnos.filter((item) => item.modelo === filtro);
+}
+
+//burbuja de una intervencion: quien habla, personalidad, turno y expresion
+function crearIntervencion(item, actual) {
   const mensaje = document.createElement('article');
-  mensaje.className = 'mensaje ' + clase;
+  mensaje.className = 'mensaje ' + item.modelo + (actual ? ' actual' : '');
 
   const info = document.createElement('div');
   info.className = 'info';
-
   const autor = document.createElement('span');
-  autor.textContent = nombre;
-  info.append(autor);
+  autor.textContent = NOMBRES[item.modelo] + ' · ' + nombrePerfil(item.personalidad);
+  const numero = document.createElement('span');
+  numero.textContent = 'turno ' + item.turno + '/' + debate.total + ' · ' + item.expresion;
+  info.append(autor, numero);
 
-  if (contador) {
-    const numero = document.createElement('span');
-    numero.textContent = contador;
-    info.append(numero);
-  }
-
-  const parrafo = document.createElement('p');
-  parrafo.textContent = texto;
-
-  mensaje.append(info, parrafo);
-  chat.append(mensaje);
-  bajarScroll();
-}
-
-//muestra los tres puntos y devuelve el elemento
-function pintarEscribiendo(texto) {
-  const mensaje = document.createElement('div');
-  mensaje.className = 'mensaje tema';
-  mensaje.innerHTML = '<div class="puntos"><b></b><span></span><span></span><span></span></div>';
-  mensaje.querySelector('b').textContent = texto;
-  chat.append(mensaje);
-  bajarScroll();
+  mensaje.append(info, parrafo('', item.texto));
   return mensaje;
 }
 
-//apartado con titulo y lista dentro del bloque del moderador
+//muestra el turno de la posicion actual y su avatar hace la expresion de ese turno
+function mostrarTurno() {
+  const lista = visibles();
+  posicion = Math.min(Math.max(posicion, lista.length ? 1 : 0), lista.length);
+
+  if (!lista.length) {
+    chat.replaceChildren(parrafo('vacio', debate ? 'No hay intervenciones con este filtro.' : 'Aún no hay intervenciones.'));
+  } else {
+    chat.replaceChildren(...lista.slice(0, posicion).map((item, i) => crearIntervencion(item, i === posicion - 1)));
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  contador.textContent = 'Turno ' + posicion + ' de ' + lista.length;
+  const actual = lista[posicion - 1];
+  resaltar(actual ? actual.modelo : null);
+
+  if (actual) {
+    //lo oye el lector de pantalla, no se ve
+    const oculto = document.createElement('span');
+    oculto.className = 'solo-lector';
+    oculto.textContent = ': ' + NOMBRES[actual.modelo] + ', ' + nombrePerfil(actual.personalidad);
+    contador.append(oculto);
+    //siempre la expresion del turno que se ve, tambien al retroceder
+    gesto(actual.modelo, actual.expresion);
+  }
+  actualizarControles();
+}
+
+function irA(nueva) {
+  posicion = nueva;
+  mostrarTurno();
+}
+
+function avanzar() {
+  if (posicion < visibles().length) irA(posicion + 1);
+  if (posicion >= visibles().length) pararReproduccion();
+}
+
+function retroceder() {
+  if (posicion > 1) irA(posicion - 1);
+}
+
+function empezarReproduccion() {
+  if (!debate || temporizador) return;
+  //si ya estaba al final empieza desde el principio
+  if (posicion >= visibles().length) irA(1);
+  temporizador = setInterval(avanzar, PASO);
+  actualizarControles();
+}
+
+function pararReproduccion() {
+  clearInterval(temporizador);
+  temporizador = null;
+  actualizarControles();
+}
+
+//botones activos o no segun el estado; el foco nunca se queda en un boton desactivado
+function actualizarControles() {
+  const total = visibles().length;
+  anterior.disabled = !debate || posicion <= 1;
+  siguiente.disabled = !debate || posicion >= total;
+  reproducir.disabled = !debate || !!temporizador || total === 0;
+  pausar.disabled = !temporizador;
+  radiosFiltro.forEach((radio) => { radio.disabled = !debate; });
+
+  const enfocado = document.activeElement;
+  if (enfocado && enfocado.disabled) {
+    const alternativa = [pausar, reproducir, siguiente, anterior].find((b) => !b.disabled);
+    (alternativa || chat).focus();
+  }
+}
+
+//al cambiar el filtro se mantiene el punto del debate en el que se estaba
+function cambiarFiltro(nuevo) {
+  const actual = visibles()[posicion - 1];
+  const indice = actual ? debate.turnos.indexOf(actual) : 0;
+  filtro = nuevo;
+  posicion = visibles().filter((item) => debate.turnos.indexOf(item) <= indice).length || 1;
+  mostrarTurno();
+}
+
+//---peticiones al servidor---
+
+//devuelve { ok, datos }; los fallos de red tambien llevan la fase
+async function pedir(url, body, fase) {
+  try {
+    const respuesta = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const datos = await respuesta.json().catch(() => ({
+      error: 'respuesta no válida del servidor (HTTP ' + respuesta.status + ')',
+      detalle: respuesta.status === 504 ? 'el servidor ha tardado demasiado' : '',
+      fase: fase
+    }));
+    return { ok: respuesta.ok, datos: datos };
+  } catch {
+    return { ok: false, datos: { error: 'no se puede conectar con el servidor', fase: fase } };
+  }
+}
+
+//mensaje de error con la fase que fallo y boton reintentar
+function mostrarError(contenedor, datos, reintentar) {
+  const caja = document.createElement('div');
+  caja.className = 'error';
+
+  let titulo = 'Error en la fase de ' + (datos.fase === 'moderacion' ? 'moderación' : 'debate');
+  if (datos.proveedor) titulo += ' · ' + datos.proveedor;
+  if (datos.turno) titulo += ' · turno ' + datos.turno;
+  const cabecera = document.createElement('strong');
+  cabecera.textContent = titulo;
+
+  const texto = datos.detalle ? datos.error + ': ' + datos.detalle : datos.error;
+  const repetir = document.createElement('button');
+  repetir.type = 'button';
+  repetir.className = 'boton';
+  repetir.textContent = 'Reintentar';
+  repetir.addEventListener('click', () => {
+    contenedor.replaceChildren();
+    reintentar();
+  });
+
+  caja.append(cabecera, parrafo('', texto), repetir);
+  contenedor.replaceChildren(caja);
+  repetir.focus();
+}
+
+function bloquear(valor) {
+  ocupado = valor;
+  entrada.disabled = valor;
+  boton.disabled = valor;
+  botonPrueba.disabled = valor;
+  selectOpenai.disabled = valor;
+  selectMistral.disabled = valor;
+  formulario.setAttribute('aria-busy', String(valor));
+}
+
+//apartado con titulo y lista dentro de la sintesis
 function apartado(titulo, elementos) {
   const seccion = document.createElement('section');
   const cabecera = document.createElement('h3');
@@ -78,79 +297,168 @@ function apartado(titulo, elementos) {
     }
     seccion.append(lista);
   } else {
-    const parrafo = document.createElement('p');
-    parrafo.textContent = elementos || '(sin cuestión abierta)';
-    seccion.append(parrafo);
+    seccion.append(parrafo('', elementos || '(sin cuestión abierta)'));
   }
   return seccion;
 }
 
-//bloque centrado de deepseek
-function pintarModeracion(moderacion) {
-  const bloque = document.createElement('article');
-  bloque.className = 'mensaje deepseek';
-
-  const info = document.createElement('div');
-  info.className = 'info';
-  info.textContent = 'DeepSeek · moderador';
-  bloque.append(info);
-
+function pintarSintesis(moderacion) {
   if (moderacion.textoBruto) {
     //no llego json valido, se muestra tal cual
-    bloque.append(apartado('Síntesis (texto sin formato)', moderacion.textoBruto));
-  } else {
-    bloque.append(
-      apartado('Acuerdos', moderacion.acuerdos || []),
-      apartado('Desacuerdos', moderacion.desacuerdos || []),
-      apartado('Cuestión abierta', moderacion.cuestionAbierta)
-    );
+    sintesis.replaceChildren(apartado('Síntesis (texto sin formato)', moderacion.textoBruto));
+    return;
   }
-  chat.append(bloque);
-  bajarScroll();
+  sintesis.replaceChildren(
+    apartado('Acuerdos', moderacion.acuerdos || []),
+    apartado('Desacuerdos', moderacion.desacuerdos || []),
+    apartado('Cuestión abierta', moderacion.cuestionAbierta)
+  );
 }
 
-//error del servidor con la fase que ha fallado
-function pintarError(datos) {
-  let titulo = 'Error';
-  if (datos.fase) titulo += ' · fase ' + datos.fase;
-  if (datos.turno) titulo += ' · turno ' + datos.turno;
-  const texto = datos.detalle ? datos.error + ': ' + datos.detalle : datos.error;
-  pintarMensaje('error', titulo, texto, '');
+//lleva la vista a la conclusion; sin animacion si el sistema pide movimiento reducido
+function irASintesis() {
+  zonaSintesis.scrollIntoView({ behavior: sinMovimiento.matches ? 'auto' : 'smooth', block: 'start' });
 }
 
-function bloquear(bloqueado) {
-  entrada.disabled = bloqueado;
-  boton.disabled = bloqueado;
-  selectOpenai.disabled = bloqueado;
-  selectMistral.disabled = bloqueado;
+//todo a cero antes de otro debate: turno, filtro, reproduccion y avatares
+function reiniciar() {
+  pararReproduccion();
+  debate = null;
+  posicion = 0;
+  filtro = 'todos';
+  radiosFiltro.forEach((radio) => { radio.checked = radio.value === 'todos'; });
+  errorDebate.replaceChildren();
+  sintesis.replaceChildren(parrafo('vacio', 'La conclusión aparecerá cuando termine el debate.'));
+  //ningun avatar se queda esperando de un debate anterior
+  for (const id of Object.keys(ROBOTS)) gesto(id, 'reposo');
+  mostrarTurno();
 }
 
-//moderacion en el navegador: pinta el texto según llega y al final lo formatea
-async function moderarEnNavegador(datos) {
-  estado.textContent = 'DeepSeek modera en tu ordenador...';
-  const config = await fetch('/api/config').then((r) => r.json());
-  const peticion = Moderacion.crearPeticion(datos.pregunta, datos.turnos, datos.nombresPerfil, config.ollamaModel, true);
+//fase 1: debate entre openai y mistral
+async function iniciarDebate(peticion) {
+  reiniciar();
+  ultimaPeticion = peticion;
+  bloquear(true);
+  estado.textContent = 'Generando el debate: OpenAI y Mistral intervienen 5 veces cada uno...';
+  chat.replaceChildren(cargando('debatiendo...'));
+  gesto('openai', 'esperar');
+  gesto('mistral', 'esperar');
 
-  const bloque = document.createElement('article');
-  bloque.className = 'mensaje deepseek';
-  bloque.innerHTML = '<div class="info">DeepSeek · moderando...</div><p></p>';
-  const parrafo = bloque.querySelector('p');
-  chat.append(bloque);
+  const { ok, datos } = await pedir('/api/debate', peticion, 'debate');
+  gesto('openai', 'parar');
+  gesto('mistral', 'parar');
 
-  let bruto = '';
-  try {
-    for await (const trozo of streamOllama(config.ollamaUrl, peticion)) {
-      bruto += trozo;
-      parrafo.textContent = Moderacion.quitarThink(bruto);
-      bajarScroll();
-    }
-  } finally {
-    bloque.remove();
+  if (!ok) {
+    if (datos.proveedor) gesto(datos.proveedor, 'failure');
+    mostrarTurno();
+    estado.textContent = 'Error en la fase de debate';
+    bloquear(false);
+    mostrarError(errorDebate, { fase: 'debate', ...datos }, () => iniciarDebate(ultimaPeticion));
+    return;
   }
 
-  if (!Moderacion.quitarThink(bruto)) throw new Error('deepseek ha devuelto una respuesta vacía');
-  return Moderacion.parsearModeracion(bruto);
+  debate = { ...datos, total: TURNOS };
+  irA(1);
+  empezarReproduccion();
+  await moderar();
 }
+
+//fase 2: sintesis de deepseek; se puede repetir sola sin rehacer el debate
+async function moderar() {
+  bloquear(true);
+  estado.textContent = 'DeepSeek está preparando la conclusión...';
+  sintesis.replaceChildren(cargando('DeepSeek está preparando la conclusión...'));
+  gesto('deepseek', 'esperar');
+
+  const { ok, datos } = await pedir('/api/moderacion', { pregunta: debate.pregunta, turnos: debate.turnos }, 'moderacion');
+  bloquear(false);
+  gesto('deepseek', 'parar');
+
+  if (!ok) {
+    gesto('deepseek', 'failure');
+    sintesis.replaceChildren();
+    estado.textContent = 'Error en la fase de moderación';
+    mostrarError(sintesis, { fase: 'moderacion', ...datos }, moderar);
+    return;
+  }
+
+  pintarSintesis(datos.moderacion);
+  gesto('deepseek', datos.moderacion.expresion);
+  estado.textContent = 'Debate terminado';
+  irASintesis();
+}
+
+//---modo prueba: 28 turnos, uno por expresion, sin llamar a ninguna api---
+
+function crearDebatePrueba() {
+  const modelos = ['openai', 'mistral', 'deepseek'];
+  const turnos = Catalogo.CATALOGO.map((expresion, i) => {
+    const modelo = modelos[i % modelos.length];
+    let personalidad = 'moderadora';
+    if (modelo === 'openai') personalidad = selectOpenai.value;
+    if (modelo === 'mistral') personalidad = selectMistral.value;
+    return {
+      turno: i + 1,
+      modelo: modelo,
+      personalidad: personalidad,
+      texto: 'Expresión «' + expresion + '»: ' + Catalogo.GUIA[expresion] + '.',
+      expresion: expresion
+    };
+  });
+  return { pregunta: 'Modo prueba de los 28 estados', turnos: turnos, total: turnos.length };
+}
+
+function iniciarPrueba() {
+  if (ocupado) return;
+  reiniciar();
+  debate = crearDebatePrueba();
+  estado.textContent = 'Modo prueba: 28 estados, sin llamadas a la API';
+  sintesis.replaceChildren(parrafo('vacio', 'En el modo prueba no hay síntesis.'));
+  irA(1);
+  empezarReproduccion();
+}
+
+//---eventos---
+
+formulario.addEventListener('submit', (evento) => {
+  evento.preventDefault();
+  if (ocupado) return;
+
+  //pregunta vacia o solo espacios: no se hace peticion
+  const pregunta = entrada.value.trim();
+  if (!pregunta) {
+    errorPregunta.textContent = 'Escribe una pregunta: no puede estar vacía ni ser solo espacios.';
+    entrada.setAttribute('aria-invalid', 'true');
+    entrada.focus();
+    return;
+  }
+  errorPregunta.textContent = '';
+  entrada.removeAttribute('aria-invalid');
+
+  iniciarDebate({ pregunta: pregunta, perfilOpenai: selectOpenai.value, perfilMistral: selectMistral.value });
+});
+
+entrada.addEventListener('input', () => {
+  errorPregunta.textContent = '';
+  entrada.removeAttribute('aria-invalid');
+});
+
+selectOpenai.addEventListener('change', actualizarPerfiles);
+selectMistral.addEventListener('change', actualizarPerfiles);
+botonPrueba.addEventListener('click', iniciarPrueba);
+
+anterior.addEventListener('click', () => { pararReproduccion(); retroceder(); });
+siguiente.addEventListener('click', () => { pararReproduccion(); avanzar(); });
+reproducir.addEventListener('click', empezarReproduccion);
+pausar.addEventListener('click', pararReproduccion);
+radiosFiltro.forEach((radio) => radio.addEventListener('change', () => cambiarFiltro(radio.value)));
+
+//atajos dentro de la zona de intervenciones
+chat.addEventListener('keydown', (evento) => {
+  if (!debate) return;
+  if (evento.key === 'ArrowRight') { evento.preventDefault(); pararReproduccion(); avanzar(); }
+  if (evento.key === 'ArrowLeft') { evento.preventDefault(); pararReproduccion(); retroceder(); }
+});
 
 //rellena los dos select desde el servidor
 async function cargarPerfiles() {
@@ -161,87 +469,18 @@ async function cargarPerfiles() {
     const lista = await respuesta.json();
 
     for (const perfil of lista) {
-      nombrePerfil[perfil.id] = perfil.nombre;
+      perfilesPorId[perfil.id] = perfil;
       selectOpenai.append(new Option(perfil.nombre, perfil.id));
       selectMistral.append(new Option(perfil.nombre, perfil.id));
     }
-    //por defecto perfiles distintos
+    //por defecto personalidades distintas
     if (lista.length > 1) selectMistral.value = lista[1].id;
+    actualizarPerfiles();
     bloquear(false);
+    estado.textContent = 'Escribe una pregunta para empezar';
   } catch {
-    pintarError({ error: 'no se han podido cargar los perfiles', detalle: 'comprueba que el servidor está arrancado' });
-    estado.textContent = 'Sin perfiles';
+    estado.textContent = 'No se han podido cargar las personalidades: comprueba que el servidor está arrancado.';
   }
 }
-
-//boton o enter
-formulario.addEventListener('submit', async (evento) => {
-  evento.preventDefault();
-  const pregunta = entrada.value.trim();
-  if (!pregunta) return;
-
-  bloquear(true);
-  entrada.value = '';
-  chat.replaceChildren();
-  pintarMensaje('tema', 'Pregunta', pregunta, '');
-  estado.textContent = 'debatiendo...';
-  const espera = pintarEscribiendo(MODERA_NAVEGADOR
-    ? 'debatiendo... después DeepSeek moderará usando el Ollama de tu ordenador'
-    : 'debatiendo... la moderación de DeepSeek puede tardar un par de minutos');
-
-  try {
-    let datos;
-    let ok = false;
-    try {
-      const respuesta = await fetch('/api/debate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          pregunta: pregunta,
-          perfilOpenai: selectOpenai.value,
-          perfilMistral: selectMistral.value,
-          moderacion: MODERA_NAVEGADOR ? 'navegador' : 'servidor'
-        })
-      });
-      ok = respuesta.ok;
-      datos = await respuesta.json();
-    } catch {
-      //fetch y json fallan si el servidor no responde
-      datos = { error: 'no se puede conectar con el servidor' };
-    } finally {
-      espera.remove();
-    }
-
-    if (!ok) {
-      pintarError(datos);
-      estado.textContent = 'Interrumpido por un error';
-      return;
-    }
-
-    //turnos uno a uno
-    for (const item of datos.turnos) {
-      estado.textContent = 'Turno ' + item.turno + '/' + TURNOS;
-      const nombre = NOMBRES[item.participante] + ' · ' + (nombrePerfil[item.perfil] || item.perfil);
-      pintarMensaje(item.participante, nombre, item.texto, item.turno + '/' + TURNOS);
-      await esperar(PAUSA);
-    }
-
-    if (!datos.moderacion) {
-      try {
-        datos.moderacion = await moderarEnNavegador(datos);
-      } catch (error) {
-        pintarError({ error: 'fallo en ollama', detalle: error.message, fase: 'moderacion' });
-        estado.textContent = 'Debate sin moderación';
-        return;
-      }
-    }
-
-    pintarModeracion(datos.moderacion);
-    estado.textContent = 'Debate terminado';
-  } finally {
-    bloquear(false);
-    entrada.focus();
-  }
-});
 
 cargarPerfiles();
