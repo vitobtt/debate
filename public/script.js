@@ -14,6 +14,9 @@ const NOMBRES = { openai: 'OpenAI', mistral: 'Mistral' };
 //nombre de cada perfil por su id
 let nombrePerfil = {};
 
+//en local modera el servidor; desplegada (vercel) modera el navegador contra el ollama del usuario
+const MODERA_NAVEGADOR = !['localhost', '127.0.0.1'].includes(location.hostname);
+
 function bajarScroll() {
   chat.scrollTop = chat.scrollHeight;
 }
@@ -122,6 +125,33 @@ function bloquear(bloqueado) {
   selectMistral.disabled = bloqueado;
 }
 
+//moderacion en el navegador: pinta el texto según llega y al final lo formatea
+async function moderarEnNavegador(datos) {
+  estado.textContent = 'DeepSeek modera en tu ordenador...';
+  const config = await fetch('/api/config').then((r) => r.json());
+  const peticion = Moderacion.crearPeticion(datos.pregunta, datos.turnos, datos.nombresPerfil, config.ollamaModel, true);
+
+  const bloque = document.createElement('article');
+  bloque.className = 'mensaje deepseek';
+  bloque.innerHTML = '<div class="info">DeepSeek · moderando...</div><p></p>';
+  const parrafo = bloque.querySelector('p');
+  chat.append(bloque);
+
+  let bruto = '';
+  try {
+    for await (const trozo of streamOllama(config.ollamaUrl, peticion)) {
+      bruto += trozo;
+      parrafo.textContent = Moderacion.quitarThink(bruto);
+      bajarScroll();
+    }
+  } finally {
+    bloque.remove();
+  }
+
+  if (!Moderacion.quitarThink(bruto)) throw new Error('deepseek ha devuelto una respuesta vacía');
+  return Moderacion.parsearModeracion(bruto);
+}
+
 //rellena los dos select desde el servidor
 async function cargarPerfiles() {
   bloquear(true);
@@ -155,7 +185,9 @@ formulario.addEventListener('submit', async (evento) => {
   chat.replaceChildren();
   pintarMensaje('tema', 'Pregunta', pregunta, '');
   estado.textContent = 'debatiendo...';
-  const espera = pintarEscribiendo('debatiendo... la moderación de DeepSeek puede tardar un par de minutos');
+  const espera = pintarEscribiendo(MODERA_NAVEGADOR
+    ? 'debatiendo... después DeepSeek moderará usando el Ollama de tu ordenador'
+    : 'debatiendo... la moderación de DeepSeek puede tardar un par de minutos');
 
   try {
     let datos;
@@ -167,7 +199,8 @@ formulario.addEventListener('submit', async (evento) => {
         body: JSON.stringify({
           pregunta: pregunta,
           perfilOpenai: selectOpenai.value,
-          perfilMistral: selectMistral.value
+          perfilMistral: selectMistral.value,
+          moderacion: MODERA_NAVEGADOR ? 'navegador' : 'servidor'
         })
       });
       ok = respuesta.ok;
@@ -191,6 +224,16 @@ formulario.addEventListener('submit', async (evento) => {
       const nombre = NOMBRES[item.participante] + ' · ' + (nombrePerfil[item.perfil] || item.perfil);
       pintarMensaje(item.participante, nombre, item.texto, item.turno + '/' + TURNOS);
       await esperar(PAUSA);
+    }
+
+    if (!datos.moderacion) {
+      try {
+        datos.moderacion = await moderarEnNavegador(datos);
+      } catch (error) {
+        pintarError({ error: 'fallo en ollama', detalle: error.message, fase: 'moderacion' });
+        estado.textContent = 'Debate sin moderación';
+        return;
+      }
     }
 
     pintarModeracion(datos.moderacion);

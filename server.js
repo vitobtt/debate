@@ -2,6 +2,7 @@ require('dotenv').config({ quiet: true });
 const express = require('express');
 const path = require('path');
 const { perfiles, buscarPerfil } = require('./perfiles');
+const { quitarThink, crearPeticion, parsearModeracion } = require('./public/moderacion');
 
 const app = express();
 const PUERTO = 3000;
@@ -60,11 +61,6 @@ function errorConexion(res, nombre, error) {
     return res.status(504).json({ error: nombre + ': ha tardado demasiado en responder.' });
   }
   res.status(502).json({ error: nombre + ': no se ha podido conectar.' });
-}
-
-//quita el razonamiento, aunque venga sin cerrar
-function quitarThink(texto) {
-  return texto.replace(/<think>[\s\S]*?(<\/think>|$)/g, '').trim();
 }
 
 //borra cualquier rastro de una key en un texto
@@ -157,6 +153,14 @@ async function llamarApi(req, res, config) {
 app.post('/api/openai', (req, res) => llamarApi(req, res, PROVEEDORES.openai));
 app.post('/api/mistral', (req, res) => llamarApi(req, res, PROVEEDORES.mistral));
 
+//donde busca el navegador a ollama, sin nada secreto
+app.get('/api/config', (req, res) => {
+  res.json({
+    ollamaUrl: (process.env.OLLAMA_URL_NAVEGADOR || 'http://localhost:11434').replace(/\/+$/, ''),
+    ollamaModel: OLLAMA_MODEL
+  });
+});
+
 //solo id y nombre, el system prompt se queda en el servidor
 app.get('/api/perfiles', (req, res) => {
   res.json(perfiles.map((perfil) => ({ id: perfil.id, nombre: perfil.nombre })));
@@ -197,84 +201,14 @@ function crearMensajes(id, system, pregunta, turnos) {
   return mensajes;
 }
 
-const SYSTEM_MODERADOR = 'Eres DeepSeek, el moderador neutral de un debate entre OpenAI y Mistral. ' +
-  'Lee el diálogo completo y responde SOLO con un objeto JSON válido, sin texto antes ni después y sin markdown, ' +
-  'con esta forma exacta: {"acuerdos": ["..."], "desacuerdos": ["..."], "cuestionAbierta": "..."}. ' +
-  'acuerdos son ideas que aceptan los DOS participantes; desacuerdos son puntos en los que discrepan, ' +
-  'indicando qué defiende cada uno. Como máximo 3 frases cortas en español en cada lista, sin repetir ' +
-  'una misma idea en las dos. cuestionAbierta es una sola pregunta que el debate deja sin resolver.';
-
-//busca el primer objeto { ... } equilibrado dentro del texto
-function primerObjeto(texto) {
-  const inicio = texto.indexOf('{');
-  if (inicio === -1) return null;
-  const abiertos = [];
-  let enCadena = false;
-  for (let i = inicio; i < texto.length; i++) {
-    const c = texto[i];
-    if (enCadena) {
-      if (c === '\\') i++;
-      else if (c === '"') enCadena = false;
-    } else if (c === '"') enCadena = true;
-    else if (c === '{' || c === '[') abiertos.push(c === '{' ? '}' : ']');
-    else if (c === '}' || c === ']') {
-      abiertos.pop();
-      if (!abiertos.length) return texto.slice(inicio, i + 1);
-    }
-  }
-  //r1 a veces corta el final: se cierra lo que quede abierto
-  return texto.slice(inicio) + (enCadena ? '"' : '') + abiertos.reverse().join('');
-}
-
-//de la respuesta de r1 al objeto de moderacion
-function parsearModeracion(bruto) {
-  const texto = quitarThink(bruto).replace(/```(?:json)?/gi, '').trim();
-  let datos = null;
-  try {
-    datos = JSON.parse(texto);
-  } catch {
-    try {
-      datos = JSON.parse(primerObjeto(texto));
-    } catch {
-      datos = null;
-    }
-  }
-
-  if (!datos || typeof datos !== 'object') {
-    return { participante: 'deepseek', textoBruto: texto || bruto };
-  }
-  const lista = (valor) => (Array.isArray(valor) ? valor.map(String) : valor ? [String(valor)] : []);
-  return {
-    participante: 'deepseek',
-    acuerdos: lista(datos.acuerdos),
-    desacuerdos: lista(datos.desacuerdos),
-    cuestionAbierta: String(datos.cuestionAbierta || '')
-  };
-}
-
 //envia el dialogo completo a deepseek por ollama
 async function moderar(pregunta, turnos, nombres) {
-  const dialogo = 'Pregunta: ' + pregunta + '\n\n' + turnos.map((item) =>
-    'Turno ' + item.turno + ' - ' + PROVEEDORES[item.participante].nombre +
-    ' (' + nombres[item.participante] + '): ' + item.texto).join('\n');
-
   const inicio = Date.now();
   try {
     const respuesta = await fetch(OLLAMA_URL + '/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: OLLAMA_MODEL,
-        stream: false,
-        keep_alive: '30m', //sigue cargado para el siguiente debate
-        options: { num_predict: 2048 }, //corta razonamientos eternos antes de los 120 s
-        messages: [
-          { role: 'system', content: SYSTEM_MODERADOR },
-          { role: 'user', content: dialogo },
-          //think vacio: r1 se salta el razonamiento, que a veces pasa de 120 s
-          { role: 'assistant', content: '<think>\n\n</think>\n\n' }
-        ]
-      }),
+      body: JSON.stringify(crearPeticion(pregunta, turnos, nombres, OLLAMA_MODEL, false)),
       signal: AbortSignal.timeout(TIEMPO_OLLAMA)
     });
 
@@ -332,17 +266,24 @@ app.post('/api/debate', async (req, res) => {
       }
     }
 
-    fase = 'moderacion';
-    parte = 'ollama';
-    const nombres = { openai: perfilDe.openai.nombre, mistral: perfilDe.mistral.nombre };
-    const moderacion = await moderar(pregunta, turnos, nombres);
-
-    res.json({
+    const resultado = {
       pregunta: pregunta,
       perfiles: { openai: perfilDe.openai.id, mistral: perfilDe.mistral.id },
-      turnos: turnos,
-      moderacion: moderacion
-    });
+      turnos: turnos
+    };
+    const nombres = { openai: perfilDe.openai.nombre, mistral: perfilDe.mistral.nombre };
+
+    //desde vercel no se llega al ollama del usuario: modera su navegador
+    if (body.moderacion === 'navegador') {
+      resultado.moderacion = null;
+      resultado.nombresPerfil = nombres;
+      return res.json(resultado);
+    }
+
+    fase = 'moderacion';
+    parte = 'ollama';
+    resultado.moderacion = await moderar(pregunta, turnos, nombres);
+    res.json(resultado);
   } catch (error) {
     if (fase === 'moderacion' && error.codigo === 'ECONNREFUSED') {
       return res.status(503).json({ error: 'ollama no disponible', detalle: 'ejecuta ollama serve', fase: fase });
@@ -413,7 +354,8 @@ app.listen(PUERTO, '127.0.0.1', (error) => {
     process.exit(1);
   }
   console.log('Servidor en http://localhost:' + PUERTO);
-  precargarOllama();
+  //en vercel no hay ollama al que precargar
+  if (!process.env.VERCEL) precargarOllama();
 });
 
 //vercel usa la app exportada

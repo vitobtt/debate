@@ -148,3 +148,29 @@ curl.exe -i -X POST http://localhost:3000/api/debate -H "Content-Type: applicati
 | El modelo `deepseek-r1:8b` no está descargado | 502 | `detalle` sugiere `ollama pull deepseek-r1:8b` |
 
 Las API keys nunca aparecen en las respuestas ni en los logs: solo se leen del `.env`, que está en el `.gitignore`.
+
+---
+
+## 5. Moderación desde el navegador (app en Vercel)
+
+En Vercel, `/api/debate` se ejecuta en un servidor de Vercel: allí `localhost:11434` es esa máquina, no tu ordenador, así que no hay Ollama. Por eso, cuando la página **no** se abre desde `localhost`, el frontend envía `"moderacion": "navegador"`: el servidor devuelve solo los turnos (`moderacion: null` y `nombresPerfil`) y es tu navegador el que llama a `http://localhost:11434/api/chat` (código en `public/ollama.js` y `public/moderacion.js`).
+
+**Permitir a Ollama tu dominio de Vercel (CORS)**, en PowerShell:
+```powershell
+setx OLLAMA_ORIGINS "https://debate-daw-3.vercel.app"
+```
+Cierra Ollama desde el icono de la bandeja y ábrelo de nuevo (o vuelve a lanzar `ollama serve` en una terminal nueva) para que lea la variable.
+
+**Comprobarlo**:
+```powershell
+curl.exe -i -X OPTIONS http://localhost:11434/api/chat -H "Origin: https://debate-daw-3.vercel.app" -H "Access-Control-Request-Method: POST"
+```
+- Sin configurar: `403 Forbidden`, sin cabecera `Access-Control-Allow-Origin`.
+- Configurado: `204 No Content` con `Access-Control-Allow-Origin: https://debate-daw-3.vercel.app`.
+
+**Probar el modo navegador con curl** (el servidor no llama a Ollama):
+```powershell
+'{"pregunta":"¿Café o té?","perfilOpenai":"optimista","perfilMistral":"esceptico","moderacion":"navegador"}' | Out-File -Encoding utf8 nav.json
+curl.exe -X POST http://localhost:3000/api/debate -H "Content-Type: application/json" --data-binary "@nav.json"
+```
+Debe responder `200` con `"moderacion": null` y en los logs solo aparecen las líneas de `openai` y `mistral`.
