@@ -1,15 +1,31 @@
 :root {
-  --fondo: #e0e5ec;
-  --hundido: #d9dee6;
-  --clara: #ffffff;
-  --oscura: #a3b1c6;
-  --texto: #2f3846;
-  --suave: #4f5967;
-  --azul: #1f5fbf;
-  --naranja: #9c4500;
-  --verde: #1b7340;
-  --rojo: #b3261e;
-  --foco: #0b57d0;
+  /*neumorfismo oscuro: una sola base solida y dos sombras, una clara y una oscura*/
+  /*tonos sacados del charger: negro lacado, cromo y el rojo de las pinzas de freno*/
+  --base: #1d2026;
+  --fondo: #1d2026;
+  --hundido: #191b20;
+  --clara: #2a2e36;
+  --oscura: #0f1114;
+  --texto: #eef1f6;
+  --suave: #a9b0bc;
+  --cromo: linear-gradient(180deg, #f4f6f9 0%, #9aa3b0 45%, #e6eaef 55%, #6d7581 100%);
+  --cromo-filo: linear-gradient(90deg, transparent, rgba(230, 236, 243, 0.55) 20%, rgba(230, 236, 243, 0.15) 60%, transparent);
+  --laca: linear-gradient(145deg, #262a31 0%, #1d2026 55%, #17191e 100%);
+  --pinza: #e5392f;
+  /*panel de aluminio anodizado: laca casi opaca sobre el acero cepillado de textura.js*/
+  --panel: linear-gradient(145deg, rgba(38, 42, 49, 0.9) 0%, rgba(29, 32, 38, 0.92) 55%, rgba(23, 25, 30, 0.94) 100%),
+    var(--tex-acero, none) 0 0 / 512px 512px, #1d2026;
+  --panel-hundido: linear-gradient(rgba(25, 27, 32, 0.9), rgba(25, 27, 32, 0.9)),
+    var(--tex-acero, none) 0 0 / 512px 512px, #191b20;
+  --ambar: #d9b44a;
+  /*color de cada personaje, a juego con su robot*/
+  --toretto: #d3dae4;
+  --brian: #ff9a52;
+  --mia: #f28bab;
+  --rojo: #ff8a80;
+  --foco: #d9b44a;
+  /*angulo de la x, se repite en el chat*/
+  --punta: 34px;
 }
 
 * {
@@ -21,64 +37,330 @@
 body {
   min-height: 100vh;
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 28px;
   padding: 28px 16px;
   overflow-x: hidden;
-  background: linear-gradient(160deg, #e6eaf0 0%, #dce2ea 55%, #e3e7ee 100%);
+  background: var(--base);
   color: var(--texto);
-  font-family: "Segoe UI", Arial, sans-serif;
+  font-family: "Segoe UI Variable Text", "Segoe UI", Arial, sans-serif;
   line-height: 1.45;
+  color-scheme: dark;
 }
 
-/*fondo: formas difuminadas detras de la card, nunca compiten con el texto*/
+/*fondo: la x sale en relieve de la misma base, como un boton neumorfico gigante*/
 .fondo {
   position: fixed;
   inset: 0;
   z-index: -1;
   overflow: hidden;
   pointer-events: none;
+  /*muro de hormigon oscuro (textura.js) sobre el color base*/
+  background: var(--tex-muro, none) 0 0 / 512px 512px repeat, var(--base);
 }
 
-.fondo span {
+/*luz de escena: foco frio sobre el cruce de la x y vineta en los bordes*/
+/*orden de capas: x (0) < vineta (1) < carretera (2) < halo (3) < coches y haz (4)*/
+.fondo::before {
+  content: "";
   position: absolute;
-  width: 45vmax;
-  height: 45vmax;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse 55% 45% at 50% 48%, rgba(150, 170, 200, 0.07), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.55) 100%);
+  pointer-events: none;
+}
+
+/*halo calido de farolas sobre el asfalto: une la carretera con la escena*/
+.fondo::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--carretera) * 2.6);
+  z-index: 3;
+  background: radial-gradient(ellipse 60% 100% at 50% 100%, rgba(217, 180, 74, 0.08), transparent 70%);
+  pointer-events: none;
+}
+
+/*relieve neumorfico de la x: las sombras siguen la silueta del svg*/
+.x {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  filter: drop-shadow(-12px -12px 20px var(--clara)) drop-shadow(18px 18px 28px #08090b);
+  transition: filter 0.6s ease;
+}
+
+/*encendida con el coche: resplandor rojo alrededor de los brazos*/
+.fondo.luces .x {
+  filter: drop-shadow(0 0 2px rgba(255, 245, 235, 0.9)) drop-shadow(0 0 18px rgba(229, 57, 47, 0.55))
+    drop-shadow(0 0 60px rgba(229, 57, 47, 0.25)) drop-shadow(18px 18px 28px #08090b);
+}
+
+/*la x es un svg (x.js): silueta unica con bisel cromado y cara lacada*/
+.x-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/*cara: laca en reposo; al encender los coches la alumbran sus faros (degradados en x.js)*/
+.x-retroiluminada {
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.fondo.luces .x-retroiluminada {
+  opacity: 1;
+}
+
+/*el filo del bisel brilla mas con las luces*/
+.x-filo {
+  opacity: 0.85;
+  transition: opacity 0.6s ease;
+}
+
+.fondo.luces .x-filo {
+  opacity: 1;
+}
+
+/*carretera de lado a lado; el charger apoya la rueda trasera encima*/
+.fondo {
+  --carretera: clamp(60px, 11vh, 110px);
+  --alto-coche: clamp(110px, 13vw, 240px);
+}
+
+.carretera {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--carretera);
+  /*color de respaldo mientras se genera el asfalto*/
+  background: #2b2c2f;
+  box-shadow: 0 -4px 10px var(--clara);
+}
+
+.carretera-lienzo {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/*hundida en el fondo: la sombra interior va por encima del canvas*/
+.carretera::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 8px 14px rgba(0, 0, 0, 0.75), inset 0 -2px 6px var(--clara);
+  pointer-events: none;
+}
+
+/*levante animable: el caballito gira sobre la rueda trasera*/
+@property --levante {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+/*registradas para poder animar el paso de la carretera a la rampa*/
+@property --giro {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+@property --dx {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --dy {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+/*vista 2:1 de 6,4 m x 3,2 m: la rueda trasera queda en el 30,2% / 87,8% del recuadro*/
+/*left y top los calcula fondo.js para que la rueda pise el borde de la x*/
+.coche-3d {
+  position: absolute;
+  z-index: 4;
+  width: calc(var(--alto-coche) * 2);
+  height: var(--alto-coche);
+  left: 0;
+  top: 60vh;
+  /*origen y giro por coche en fondo.js; --sentido -1 a la izquierda, 1 a la derecha*/
+  transform-origin: 30.2% 87.8%;
+  /*en reposo: plano sobre el asfalto (fondo.js da --giro-reposo y el desplazamiento hasta la carretera)*/
+  --giro: var(--giro-reposo, 0deg);
+  --dx: var(--dx-reposo, 0px);
+  --dy: var(--dy-reposo, 0px);
+  transform: translate(var(--dx), var(--dy)) rotate(calc(var(--giro) + var(--levante) * var(--sentido, -1)));
+  /*al bajar: vuelve sin rebote, primero se endereza y luego se posa*/
+  transition:
+    --levante 0.5s ease,
+    --giro 0.7s cubic-bezier(0.45, 0, 0.2, 1),
+    --dx 0.7s cubic-bezier(0.45, 0, 0.2, 1),
+    --dy 0.7s cubic-bezier(0.45, 0, 0.2, 1);
+  background: transparent;
+  --poster-color: transparent;
+  /*sombra arrojada en dos capas: una pegada y dura (oclusion) y otra larga y blanda (luz de arriba a la izquierda)*/
+  filter: drop-shadow(2px 4px 3px rgba(0, 0, 0, 0.9)) drop-shadow(14px 18px 18px rgba(0, 0, 0, 0.75));
+}
+
+/*scroll o debate en marcha: morro arriba*/
+.coche-3d.encendido {
+  /*al hacer scroll: sube a la rampa de la x y levanta el morro*/
+  --giro: var(--giro-rampa, -20deg);
+  --dx: 0px;
+  --dy: 0px;
+  --levante: 12deg;
+  transition:
+    --levante 0.6s cubic-bezier(0.34, 1.4, 0.64, 1) 0.15s,
+    --giro 0.55s cubic-bezier(0.3, 0.9, 0.3, 1),
+    --dx 0.55s cubic-bezier(0.3, 0.9, 0.3, 1),
+    --dy 0.55s cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+
+/*luces: puntos anclados al modelo que se encienden con el coche*/
+.luz {
+  position: relative;
+  display: block;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  filter: blur(70px);
-  opacity: 0.55;
-  animation: flotar 40s ease-in-out infinite alternate;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
 }
 
-.fondo span:nth-child(1) {
-  top: -15vmax;
-  left: -12vmax;
-  background: #c8d4e6;
+.faro {
+  /*nucleo quemado en blanco y halo calido en capas, como una lampara halogena vista de cerca*/
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle, #ffffff 0 40%, #fff3cf 70%, #ffe3a0);
+  box-shadow:
+    0 0 2px 1px #fffbe8,
+    0 0 6px 3px rgba(255, 238, 190, 0.85),
+    0 0 16px 7px rgba(255, 220, 150, 0.35);
 }
 
-.fondo span:nth-child(2) {
-  right: -14vmax;
-  bottom: -18vmax;
-  background: #d3d0e3;
-  animation-duration: 55s;
+/*haz del faro: fondo.js lo coloca sobre el faro y lo inclina como el coche*/
+.haz {
+  position: absolute;
+  z-index: 4;
+  left: -999px;
+  top: 0;
+  width: calc(var(--alto-coche) * 2.4);
+  height: calc(var(--alto-coche) * 0.7);
+  transform-origin: 0 50%;
+  /*luz que se suma a lo que hay debajo; cae con la distancia y es mas intensa en el eje*/
+  background:
+    radial-gradient(ellipse 60% 22% at 0 50%, rgba(255, 246, 222, 0.55), rgba(255, 240, 205, 0) 100%),
+    radial-gradient(ellipse 100% 50% at 0 50%, rgba(255, 236, 200, 0.34), rgba(255, 230, 190, 0.1) 55%, rgba(255, 230, 190, 0) 100%);
+  clip-path: polygon(0 47%, 100% 0, 100% 100%, 0 53%);
+  filter: blur(5px);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
 }
 
-.fondo span:nth-child(3) {
-  top: 35%;
-  left: 40%;
-  width: 30vmax;
-  height: 30vmax;
-  background: #cddfd8;
-  animation-duration: 70s;
+/*destello en el cristal del faro: elemento propio, fuera del visor y del recorte del haz*/
+.destello {
+  position: absolute;
+  z-index: 5;
+  left: -999px;
+  top: 0;
+  width: calc(var(--alto-coche) * 0.5);
+  height: calc(var(--alto-coche) * 0.5);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background:
+    linear-gradient(90deg, rgba(255, 240, 210, 0) 0%, rgba(255, 244, 220, 0.4) 50%, rgba(255, 240, 210, 0) 100%) center / 100% 2px no-repeat,
+    radial-gradient(circle, rgba(255, 248, 228, 0.55) 0%, rgba(255, 232, 180, 0.18) 30%, rgba(255, 220, 160, 0) 65%);
+  mix-blend-mode: screen;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
 }
 
-@keyframes flotar {
-  from {
-    transform: translate(0, 0) scale(1);
-  }
-  to {
-    transform: translate(8vmax, 6vmax) scale(1.15);
-  }
+.destello.encendido {
+  opacity: 1;
+}
+
+.haz.encendido {
+  opacity: 1;
+}
+
+.piloto {
+  width: 9px;
+  height: 5px;
+  border-radius: 3px;
+  background: #ff3b2f;
+  box-shadow: 0 0 10px 4px rgba(255, 40, 30, 0.75);
+}
+
+.coche-3d.encendido .luz {
+  opacity: 1;
+}
+
+/*sombras de contacto: elipses difusas pegadas a cada rueda, con la inclinacion del modelo*/
+.sombra-rueda {
+  display: block;
+  width: calc(var(--alto-coche) * 0.42);
+  height: calc(var(--alto-coche) * 0.07);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.55) 35%, rgba(0, 0, 0, 0.18) 60%, transparent 75%);
+  /*bajo la rueda, sobre el borde que pisa: medio fuera del neumatico*/
+  transform: rotate(calc(var(--inclinacion-modelo, 16.4deg) * -1)) translateY(30%);
+  pointer-events: none;
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+/*con el caballito la rueda delantera se despega: su sombra se aclara y se abre*/
+.coche-3d.encendido .sombra-rueda.delantera {
+  opacity: 0.25;
+  transform: rotate(calc(var(--inclinacion-modelo, 16.4deg) * -1)) translateY(60%) scale(1.5, 1.2);
+}
+
+/*pie con el credito del coche 3d*/
+.credito {
+  align-self: center;
+  max-width: 60em;
+  padding: 8px 16px;
+  border-radius: 14px;
+  background: var(--laca);
+  box-shadow: 4px 4px 8px var(--oscura), -4px -4px 8px var(--clara);
+  color: var(--suave);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.credito a {
+  color: var(--texto);
+  text-decoration-color: var(--pinza);
+  text-underline-offset: 3px;
+}
+
+/*grano fotografico fijo encima de todo; no bloquea clics*/
+.grano {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+  background: var(--tex-grano, none) 0 0 / 256px 256px repeat;
+  mix-blend-mode: overlay;
+  opacity: 0.09;
 }
 
 /*solo para lectores de pantalla*/
@@ -99,17 +381,21 @@ body {
 
 /*card neumorfica*/
 .card {
-  width: min(820px, 100%);
+  width: min(920px, 100%);
   display: flex;
   flex-direction: column;
   gap: 24px;
   padding: 28px;
   border-radius: 30px;
-  background: var(--fondo);
-  box-shadow: 12px 12px 24px var(--oscura), -12px -12px 24px var(--clara);
+  /*sin fondo propio: entre las zonas se ve la x*/
 }
 
 .cabecera {
+  position: relative;
+  padding: 16px 24px;
+  border-radius: 22px;
+  background: var(--panel);
+  box-shadow: 8px 8px 18px var(--oscura), -6px -6px 14px var(--clara);
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -118,16 +404,60 @@ body {
 }
 
 .cabecera h1 {
-  font-size: 1.6rem;
+  font-size: 1.7rem;
+  font-weight: 800;
+  font-style: italic;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--cromo);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cabecera h1 small {
+  font-size: 0.55em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  /*hereda el cromo del titulo, un poco mas apagado*/
+  opacity: 0.75;
+}
+
+/*filo cromado arriba de cada superficie, como las molduras del coche*/
+.cabecera::before,
+.zona::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 22px;
+  right: 22px;
+  height: 1px;
+  background: var(--cromo-filo);
+  pointer-events: none;
 }
 
 .estado {
   color: var(--suave);
   font-weight: 600;
+  font-size: 0.92rem;
+}
+
+/*pilotito rojo delante del estado*/
+.estado::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 50%;
+  background: var(--pinza);
+  box-shadow: 0 0 8px var(--pinza);
+  vertical-align: 1px;
 }
 
 /*tres zonas con superficies distintas*/
 .zona {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -136,35 +466,57 @@ body {
 }
 
 .zona h2 {
-  font-size: 1.05rem;
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--suave);
+}
+
+/*marca roja delante de cada titulo, como la pinza de freno tras la llanta*/
+.zona h2::before {
+  content: "";
+  display: inline-block;
+  width: 18px;
+  height: 4px;
+  margin-right: 10px;
+  border-radius: 2px;
+  background: var(--pinza);
+  vertical-align: 3px;
+  transform: skewX(-30deg);
 }
 
 /*configuracion: hundida*/
 .configuracion {
-  background: var(--hundido);
+  background: var(--panel-hundido);
   box-shadow: inset 5px 5px 10px var(--oscura), inset -5px -5px 10px var(--clara);
 }
 
 /*intervenciones: en relieve*/
 .intervenciones {
-  box-shadow: 6px 6px 14px var(--oscura), -6px -6px 14px var(--clara);
+  background: var(--panel);
+  box-shadow: 10px 10px 22px var(--oscura), -8px -8px 18px var(--clara);
 }
 
 /*sintesis: la conclusion se localiza a primera vista*/
 .sintesis {
-  border: 3px solid var(--verde);
-  background: #e4ece8;
+  border-left: 4px solid var(--mia);
+  background: linear-gradient(145deg, #2a1d23 0%, #1e171b 100%);
   box-shadow: 10px 10px 22px var(--oscura), -8px -8px 18px var(--clara);
   scroll-margin-top: 16px;
 }
 
 .sintesis h2 {
-  font-size: 1.2rem;
+  font-size: 0.95rem;
+}
+
+.sintesis h2::before {
+  background: var(--mia);
 }
 
 .sintesis h2,
 .sintesis h3 {
-  color: var(--verde);
+  color: var(--mia);
 }
 
 .sintesis h3 {
@@ -250,7 +602,14 @@ select {
 
 input[type="text"] {
   flex: 1;
+  background-color: var(--hundido);
   box-shadow: inset 5px 5px 10px var(--oscura), inset -5px -5px 10px var(--clara);
+  transition: box-shadow 0.2s ease;
+}
+
+input[type="text"]:focus {
+  outline: none;
+  box-shadow: inset 5px 5px 10px var(--oscura), inset -5px -5px 10px var(--clara), 0 0 0 2px var(--ambar);
 }
 
 input[type="text"]::placeholder {
@@ -266,7 +625,7 @@ select {
   appearance: none;
   padding-right: 40px;
   cursor: pointer;
-  background: var(--fondo) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%234f5967' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 16px center;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23a9b0bc' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 16px center, var(--laca);
   box-shadow: 5px 5px 10px var(--oscura), -5px -5px 10px var(--clara);
 }
 
@@ -278,22 +637,36 @@ select {
   font: inherit;
   font-weight: 700;
   color: var(--texto);
-  background: var(--fondo);
+  background: var(--laca);
   cursor: pointer;
   box-shadow: 5px 5px 10px var(--oscura), -5px -5px 10px var(--clara);
+  transition: color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .boton.principal {
-  padding: 13px 22px;
-  color: var(--azul);
+  padding: 13px 26px;
+  color: #fff;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  background: linear-gradient(145deg, #f04a3f 0%, #c92a21 100%);
+  box-shadow: 5px 5px 12px var(--oscura), -4px -4px 10px var(--clara), inset 0 1px 0 rgba(255, 255, 255, 0.25);
 }
 
 .boton:hover:not(:disabled) {
-  color: var(--azul);
+  color: var(--ambar);
+}
+
+.boton.principal:hover:not(:disabled) {
+  color: #fff;
+  box-shadow: 5px 5px 12px var(--oscura), -4px -4px 10px var(--clara), 0 0 16px rgba(229, 57, 47, 0.45);
 }
 
 .boton:active:not(:disabled) {
   box-shadow: inset 4px 4px 8px var(--oscura), inset -4px -4px 8px var(--clara);
+}
+
+.boton.principal:active:not(:disabled) {
+  box-shadow: inset 4px 4px 8px #8e1c16, inset -3px -3px 6px #ff6a5f;
 }
 
 .boton:disabled,
@@ -322,15 +695,34 @@ select:disabled {
   gap: 6px;
 }
 
-/*mismo tamano y la misma sombra neumorfica para los tres*/
+/*avatar: la cara es el robot y debajo lleva su ropa (svg en el html)*/
+.avatar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.25s ease, opacity 0.25s ease, filter 0.25s ease;
+}
+
 .robot boop-face {
+  position: relative;
+  z-index: 1;
   display: block;
   padding: 8px;
   border: 3px solid transparent;
   border-radius: 50%;
-  background: var(--fondo);
-  box-shadow: 5px 5px 10px var(--oscura), -5px -5px 10px var(--clara);
-  transition: transform 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease, filter 0.25s ease;
+  /*fondo lacado dentro y aro de cromo en el borde*/
+  background: var(--laca) padding-box, var(--cromo) border-box;
+  box-shadow: 6px 6px 12px var(--oscura), -5px -5px 10px var(--clara);
+  transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+/*hombros y ropa: el torso asoma bajo la cabeza*/
+.ropa {
+  width: 140px;
+  height: auto;
+  margin-top: -20px;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.6));
 }
 
 .robot figcaption {
@@ -357,21 +749,27 @@ select:disabled {
 }
 
 .insignia.moderadora {
-  color: var(--verde);
-  border: 1px solid var(--verde);
+  color: var(--mia);
+  border: 1px solid var(--mia);
 }
 
 .insignia.habla {
   visibility: hidden;
-  color: var(--clara);
-  background: var(--texto);
+  color: #fff;
+  background: var(--pinza);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 /*avatar del turno visible: elevado, mas grande y con borde; los demas atenuados*/
-.robot.activo boop-face {
+.robot.activo .avatar {
   transform: scale(1.12);
-  border-color: var(--texto);
-  box-shadow: 9px 9px 18px var(--oscura), -9px -9px 18px var(--clara);
+}
+
+/*el que habla: aro rojo encendido*/
+.robot.activo boop-face {
+  background: var(--laca) padding-box, linear-gradient(180deg, #ff6a5f, var(--pinza)) border-box;
+  box-shadow: 0 0 14px rgba(229, 57, 47, 0.5), 9px 9px 18px var(--oscura), -6px -6px 12px var(--clara);
 }
 
 .robot.activo .insignia.habla {
@@ -383,21 +781,21 @@ select:disabled {
   text-underline-offset: 3px;
 }
 
-.robot.atenuado boop-face {
+.robot.atenuado .avatar {
   opacity: 0.55;
-  filter: grayscale(0.6);
+  filter: grayscale(0.7);
 }
 
 .robot-openai b {
-  color: var(--azul);
+  color: var(--toretto);
 }
 
 .robot-mistral b {
-  color: var(--naranja);
+  color: var(--brian);
 }
 
 .robot-deepseek b {
-  color: var(--verde);
+  color: var(--mia);
 }
 
 /*filtro y navegacion*/
@@ -429,6 +827,7 @@ select:disabled {
   position: relative;
   padding: 8px 14px;
   border-radius: 12px;
+  background: var(--laca);
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
@@ -443,7 +842,8 @@ select:disabled {
 }
 
 .filtro label:has(input:checked) {
-  color: var(--azul);
+  color: var(--ambar);
+  background: var(--hundido);
   box-shadow: inset 4px 4px 8px var(--oscura), inset -4px -4px 8px var(--clara);
 }
 
@@ -470,23 +870,78 @@ select:disabled {
   gap: 10px;
 }
 
+/*contador como un cuentakilometros: hundido y en ambar*/
 .contador {
   min-width: 8.5em;
+  padding: 8px 12px;
+  border-radius: 12px;
   text-align: center;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ambar);
+  background: var(--hundido);
+  box-shadow: inset 3px 3px 6px var(--oscura), inset -3px -3px 6px var(--clara);
 }
 
-/*zona de intervenciones*/
+/*mesa: toretto | chat | brian en la misma fila*/
+.mesa {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr) 130px;
+  align-items: center;
+  gap: 16px;
+}
+
+.lado {
+  display: flex;
+  justify-content: center;
+}
+
+.escenario {
+  justify-content: center;
+}
+
+.escenario .robot {
+  flex: 0 1 auto;
+}
+
+/*chat: hexagono alargado con los laterales en punta, siguiendo el angulo de la x*/
+.chat-marco {
+  min-width: 0;
+  /*relieve: drop-shadow si respeta la forma recortada, box-shadow no*/
+  filter: drop-shadow(-6px -6px 10px var(--clara)) drop-shadow(8px 8px 14px var(--oscura));
+}
+
+.chat-borde {
+  /*cromo fino por fuera y laca por dentro*/
+  background:
+    linear-gradient(145deg, #2a2e36, #17191e) content-box,
+    /*cromo apagado: un filo, no una linea blanca*/
+    linear-gradient(180deg, #7d8693 0%, #353a43 50%, #5d6570 100%);
+  padding: 2px;
+  clip-path: polygon(var(--punta) 0, calc(100% - var(--punta)) 0, 100% 50%,
+    calc(100% - var(--punta)) 100%, var(--punta) 100%, 0 50%);
+}
+
 .chat {
-  height: min(380px, 55vh);
-  min-height: 200px;
+  height: min(420px, 60vh);
+  min-height: 220px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 18px;
-  border-radius: 20px;
-  box-shadow: inset 6px 6px 12px var(--oscura), inset -6px -6px 12px var(--clara);
+  margin: 8px;
+  /*hueco lateral para que el texto no toque las puntas*/
+  padding: 18px calc(var(--punta) + 6px);
+  scroll-behavior: smooth;
+  /*hundido: base mas oscura con un degradado que imita la sombra interior*/
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35), transparent 22px),
+    linear-gradient(0deg, rgba(255, 255, 255, 0.04), transparent 18px),
+    var(--hundido);
+  clip-path: polygon(calc(var(--punta) - 4px) 0, calc(100% - var(--punta) + 4px) 0, 100% 50%,
+    calc(100% - var(--punta) + 4px) 100%, calc(var(--punta) - 4px) 100%, 0 50%);
+  scrollbar-width: thin;
+  scrollbar-color: var(--clara) transparent;
 }
 
 .vacio {
@@ -495,7 +950,6 @@ select:disabled {
   text-align: center;
 }
 
-/*mensajes*/
 .mensaje {
   flex-shrink: 0;
   max-width: 82%;
@@ -503,7 +957,7 @@ select:disabled {
   border: 2px solid transparent;
   border-radius: 18px;
   overflow-wrap: anywhere;
-  box-shadow: 4px 4px 8px var(--oscura), -4px -4px 8px var(--clara);
+  box-shadow: 5px 5px 10px var(--oscura), -4px -4px 8px var(--clara), inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .info {
@@ -516,42 +970,40 @@ select:disabled {
   font-weight: 700;
 }
 
-/*openai a la izquierda*/
 .mensaje.openai {
   align-self: flex-start;
-  background: #d3e3fb;
+  background: linear-gradient(160deg, #343b46 0%, #1b2027 100%);
   border-bottom-left-radius: 4px;
+  border-top-left-radius: 4px 14px;
 }
 
 .mensaje.openai .info {
-  color: #174a96;
+  color: var(--toretto);
 }
 
-/*mistral a la derecha*/
 .mensaje.mistral {
   align-self: flex-end;
-  background: #fde3cc;
+  background: linear-gradient(160deg, #5a3218 0%, #3a1f0e 100%);
   border-bottom-right-radius: 4px;
 }
 
 .mensaje.mistral .info {
-  color: #8a3d00;
+  color: var(--brian);
 }
 
-/*deepseek en el centro (modo prueba)*/
 .mensaje.deepseek {
   align-self: center;
-  background: #e4ece8;
-  border-color: var(--verde);
+  background: linear-gradient(160deg, #4a1d2e 0%, #2e111c 100%);
+  border-color: var(--mia);
 }
 
 .mensaje.deepseek .info {
-  color: var(--verde);
+  color: var(--mia);
 }
 
 /*turno actual remarcado*/
 .mensaje.actual {
-  border-color: var(--texto);
+  border-color: var(--ambar);
 }
 
 /*errores con su boton reintentar*/
@@ -563,8 +1015,8 @@ select:disabled {
   padding: 14px 16px;
   border: 2px solid var(--rojo);
   border-radius: 16px;
-  background: #fbe3e1;
-  color: #8c1d18;
+  background: linear-gradient(160deg, #4a2522 0%, #331917 100%);
+  color: #ffd6d2;
 }
 
 /*tres puntos animados*/
@@ -625,13 +1077,45 @@ select:disabled {
     gap: 12px;
   }
 
+  /*movil: toretto y brian en fila encima del chat*/
+  .mesa {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .mesa .chat-marco {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
   .mensaje {
     max-width: 94%;
+  }
+
+  :root {
+    --punta: 18px;
+  }
+
+  .fondo {
+    --alto-coche: 30vw;
+  }
+
+  .robot boop-face {
+    padding: 5px;
+  }
+
+  .ropa {
+    width: 92px;
+    margin-top: -13px;
   }
 
   .controles,
   .navegacion {
     justify-content: center;
+  }
+
+  .chat {
+    margin: 6px;
   }
 
   .contador {
@@ -649,16 +1133,12 @@ select:disabled {
     gap: 6px;
   }
 
-  .intervenciones .chat {
+  .intervenciones .mesa {
     order: 3;
   }
 
   .intervenciones .zona-error {
     order: 4;
-  }
-
-  .robot boop-face {
-    padding: 5px;
   }
 
   .robot figcaption {
@@ -672,11 +1152,52 @@ select:disabled {
     animation: none;
   }
 
+  .avatar,
   .robot boop-face {
     transition: none;
   }
 
-  .fondo span {
-    animation: none;
+  .coche-3d,
+  .luz,
+  .haz,
+  .destello,
+  .x,
+  .x-retroiluminada,
+  .x-filo,
+  .sombra-rueda {
+    transition: none;
   }
+
+  .chat {
+    scroll-behavior: auto;
+  }
+
+
+}
+
+/*scrollytelling: barra de progreso del scroll, como el cuentarrevoluciones de un coche*/
+.progreso {
+  position: fixed;
+  z-index: 101;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--ambar), var(--pinza));
+  box-shadow: 0 0 8px rgba(229, 57, 47, 0.6);
+  pointer-events: none;
+}
+
+/*paneles que entran al llegar a ellos; sin js o en modo estatico se ven siempre*/
+.revelar {
+  opacity: 0;
+  transform: translateY(48px) scale(0.98);
+  transition: opacity 0.7s ease, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.revelar.visible {
+  opacity: 1;
+  transform: none;
 }

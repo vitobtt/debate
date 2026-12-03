@@ -19,7 +19,7 @@ const radiosFiltro = document.querySelectorAll('input[name="filtro"]');
 
 const TURNOS = 5;
 const PASO = 3000; //ms entre turnos al reproducir
-const NOMBRES = { openai: 'OpenAI', mistral: 'Mistral', deepseek: 'DeepSeek' };
+const NOMBRES = { openai: 'Toretto', mistral: 'Brian', deepseek: 'Mia' };
 
 let perfilesPorId = {}; //id -> { nombre, descripcion }
 let ultimaPeticion = null; //para reintentar con la misma pregunta y personalidades
@@ -44,7 +44,7 @@ const sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)');
 function ajustarRobots() {
   for (const id of Object.keys(ROBOTS)) {
     const robot = document.getElementById('robot-' + id);
-    robot.setAttribute('size', estrecha.matches ? '48' : '72');
+    robot.setAttribute('size', estrecha.matches ? '60' : '96');
     robot.setAttribute('motion', sinMovimiento.matches ? 'reduce' : 'auto');
   }
   //al cambiar el ancho el turno actual sigue a la vista
@@ -199,8 +199,14 @@ function pararReproduccion() {
   actualizarControles();
 }
 
+//el coche del fondo se levanta y enciende las luces mientras hay debate (fondo.js)
+function marcarDebate() {
+  document.body.classList.toggle('debatiendo', ocupado || !!temporizador);
+}
+
 //botones activos o no segun el estado; el foco nunca se queda en un boton desactivado
 function actualizarControles() {
+  marcarDebate();
   const total = visibles().length;
   anterior.disabled = !debate || posicion <= 1;
   siguiente.disabled = !debate || posicion >= total;
@@ -279,6 +285,7 @@ function bloquear(valor) {
   selectOpenai.disabled = valor;
   selectMistral.disabled = valor;
   formulario.setAttribute('aria-busy', String(valor));
+  marcarDebate();
 }
 
 //apartado con titulo y lista dentro de la sintesis
@@ -339,7 +346,7 @@ async function iniciarDebate(peticion) {
   reiniciar();
   ultimaPeticion = peticion;
   bloquear(true);
-  estado.textContent = 'Generando el debate: OpenAI y Mistral intervienen 5 veces cada uno...';
+  estado.textContent = 'Generando el debate: Toretto y Brian intervienen 5 veces cada uno...';
   chat.replaceChildren(cargando('debatiendo...'));
   gesto('openai', 'esperar');
   gesto('mistral', 'esperar');
@@ -374,8 +381,8 @@ function log(proveedor, fase, estadoLog, inicio) {
 //se puede repetir sola sin rehacer el debate
 async function moderar() {
   bloquear(true);
-  estado.textContent = 'DeepSeek está preparando la conclusión...';
-  const aviso = cargando('DeepSeek está preparando la conclusión...');
+  estado.textContent = 'Mia está preparando la conclusión...';
+  const aviso = cargando('Mia está preparando la conclusión...');
   sintesis.replaceChildren(aviso);
   gesto('deepseek', 'esperar');
 
@@ -388,7 +395,7 @@ async function moderar() {
     for await (const trozo of streamReply('ollama', mensajes)) {
       bruto += trozo;
       //se ve que avanza mientras escribe
-      aviso.firstChild.textContent = 'DeepSeek está escribiendo... (' + bruto.length + ' caracteres)';
+      aviso.firstChild.textContent = 'Mia está escribiendo... (' + bruto.length + ' caracteres)';
     }
     if (!Moderacion.quitarThink(bruto)) throw { error: 'fallo en ollama', detalle: 'deepseek ha devuelto una respuesta vacía' };
   } catch (error) {

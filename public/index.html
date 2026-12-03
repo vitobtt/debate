@@ -3,18 +3,64 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Debate IA</title>
+  <title>Debate IA · Familia</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!--fondo decorativo: formas difuminadas que se mueven despacio-->
-  <div class="fondo" aria-hidden="true"><span></span><span></span><span></span></div>
+  <!--fondo: una x gigante en relieve neumorfico con bisel cromado (x.js)-->
+  <div class="fondo" aria-hidden="true">
+    <div class="x">
+      <!--x de una sola pieza con bisel cromado, la dibuja x.js-->
+      <svg class="x-svg" preserveAspectRatio="none"></svg>
+    </div>
+
+    <!--carretera que cruza toda la pantalla-->
+    <div class="carretera">
+      <!--asfalto desgastado generado por codigo (carretera.js)-->
+      <canvas class="carretera-lienzo"></canvas>
+    </div>
+    <!--haces de los faros: fuera de los visores porque model-viewer recorta lo que sale de su recuadro-->
+    <div class="haz" data-coche="izquierda"></div>
+    <div class="destello" data-coche="izquierda"></div>
+    <div class="haz" data-coche="derecha"></div>
+    <div class="destello" data-coche="derecha"></div>
+    <!--dos chargers 3d, uno en cada brazo de la x, encarados; vista lateral casi ortografica para que el angulo sea exacto-->
+    <model-viewer class="coche-3d" data-lado="izquierda" src="models/charger_solo.glb" alt=""
+      camera-target="0m 1.16m 0m"
+      camera-orbit="90deg 90deg 30m"
+      min-camera-orbit="auto auto 1m"
+      max-camera-orbit="auto auto 60m"
+      field-of-view="6.1deg" min-field-of-view="1deg"
+      interaction-prompt="none" disable-zoom
+      shadow-intensity="0" exposure="0.88">
+      <!--luces ancladas a puntos 3d del coche: se mueven con el al levantarse-->
+      <span slot="hotspot-faro" class="luz faro" data-position="0.9m 1.70m -2.74m"></span>
+      <span slot="hotspot-piloto" class="luz piloto" data-position="0.86m 0.51m 2.66m"></span>
+      <!--sombras de contacto bajo las ruedas: sin ellas el coche parece flotar-->
+      <span slot="hotspot-sombra-trasera" class="sombra-rueda trasera" data-position="0.5m -0.05m 1.27m"></span>
+      <span slot="hotspot-sombra-delantera" class="sombra-rueda delantera" data-position="0.5m 0.89m -1.80m"></span>
+    </model-viewer>
+    <!--el de la derecha mira a la izquierda: la camara lo ve por el otro costado (x negativa)-->
+    <model-viewer class="coche-3d" data-lado="derecha" src="models/charger_solo.glb" alt=""
+      camera-target="0m 1.16m 0m"
+      camera-orbit="-90deg 90deg 30m"
+      min-camera-orbit="auto auto 1m"
+      max-camera-orbit="auto auto 60m"
+      field-of-view="6.1deg" min-field-of-view="1deg"
+      interaction-prompt="none" disable-zoom
+      shadow-intensity="0" exposure="0.88">
+      <span slot="hotspot-faro" class="luz faro" data-position="-0.9m 1.70m -2.74m"></span>
+      <span slot="hotspot-piloto" class="luz piloto" data-position="-0.86m 0.51m 2.66m"></span>
+      <span slot="hotspot-sombra-trasera" class="sombra-rueda trasera" data-position="-0.5m -0.05m 1.27m"></span>
+      <span slot="hotspot-sombra-delantera" class="sombra-rueda delantera" data-position="-0.5m 0.89m -1.80m"></span>
+    </model-viewer>
+  </div>
 
   <main class="card">
     <!--titulo y estado general-->
     <header class="cabecera">
-      <h1>Debate IA</h1>
+      <h1>Debate IA <small>· la familia</small></h1>
       <p id="estado" class="estado" role="status" aria-live="polite">Cargando personalidades...</p>
     </header>
 
@@ -34,12 +80,12 @@
 
         <div class="perfiles">
           <div class="campo">
-            <label for="perfilOpenai">Personalidad de OpenAI</label>
+            <label for="perfilOpenai">Personalidad de Toretto (OpenAI)</label>
             <select id="perfilOpenai" aria-describedby="desc-openai" disabled></select>
             <p id="desc-openai" class="descripcion"></p>
           </div>
           <div class="campo">
-            <label for="perfilMistral">Personalidad de Mistral</label>
+            <label for="perfilMistral">Personalidad de Brian (Mistral)</label>
             <select id="perfilMistral" aria-describedby="desc-mistral" disabled></select>
             <p id="desc-mistral" class="descripcion"></p>
           </div>
@@ -57,30 +103,33 @@
     <section class="zona intervenciones" aria-labelledby="titulo-intervenciones">
       <h2 id="titulo-intervenciones">Intervenciones</h2>
 
-      <!--un robot para cada ia-->
-      <!--mismo tamano y sombra; distintos en skin, color y redondez de cabeza (script.js)-->
+      <!--mia, la moderadora, arriba-->
       <div class="escenario" aria-hidden="true">
-        <figure id="fig-openai" class="robot robot-openai">
-          <boop-face id="robot-openai" size="72" skin="102" color="#1f5fbf" auto-sleep="0" motion="auto"></boop-face>
-          <figcaption>
-            <b>OpenAI</b>
-            <span id="cap-openai">&nbsp;</span>
-            <em class="insignia habla">Hablando</em>
-          </figcaption>
-        </figure>
         <figure id="fig-deepseek" class="robot robot-deepseek">
-          <boop-face id="robot-deepseek" size="72" skin="103" color="#1b7340" auto-sleep="0" motion="auto"></boop-face>
+          <div class="avatar">
+            <boop-face id="robot-deepseek" size="72" skin="914" color="#702b42" eye-color="#ffd6e2" view="3d" auto-sleep="0" motion="auto"></boop-face>
+            <svg class="ropa" viewBox="0 0 100 44" aria-hidden="true">
+              <defs>
+                <linearGradient id="m-cuerpo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#be5f7e"/><stop offset="0.5" stop-color="#702b42"/><stop offset="1" stop-color="#38131f"/></linearGradient>
+                <linearGradient id="m-saten" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a0a1c"/><stop offset="0.28" stop-color="#9a2a50"/><stop offset="0.42" stop-color="#6e1a37"/><stop offset="0.7" stop-color="#8c2447"/><stop offset="1" stop-color="#2c0714"/></linearGradient>
+                <linearGradient id="m-oro" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1bf"/><stop offset="0.5" stop-color="#d6a73e"/><stop offset="1" stop-color="#7a5612"/></linearGradient>
+              </defs>
+              <!--cuerpo del mismo metal que la cabeza-->
+              <path d="M8 44 Q10 12 50 8 Q90 12 92 44Z" fill="url(#m-cuerpo)"/>
+              <!--top de saten con escote en pico-->
+              <path d="M10 44 Q12 17 31 12.5 L50 31 L69 12.5 Q88 17 90 44Z" fill="url(#m-saten)"/>
+              <path d="M31 12.5 L50 31 L69 12.5" stroke="#2a0612" stroke-width="1" fill="none"/>
+              <path d="M24 44 Q27 30 33 22 M76 44 Q73 30 67 22" stroke="rgba(255,190,210,0.18)" stroke-width="1.4" fill="none"/>
+              <!--cadena fina de oro con colgante-->
+              <path d="M37 13 Q42 25 50 27 Q58 25 63 13" stroke="url(#m-oro)" stroke-width="0.7" fill="none" stroke-dasharray="1.1 0.5"/>
+              <circle cx="50" cy="28.6" r="1.9" fill="url(#m-oro)"/>
+              <circle cx="49.4" cy="28" r="0.5" fill="#fffbe6"/>
+              <path d="M13 34 Q16 16 40 10.5" stroke="rgba(255,255,255,0.28)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
           <figcaption>
-            <b>DeepSeek</b>
+            <b>Mia</b>
             <em class="insignia moderadora">Moderadora</em>
-            <em class="insignia habla">Hablando</em>
-          </figcaption>
-        </figure>
-        <figure id="fig-mistral" class="robot robot-mistral">
-          <boop-face id="robot-mistral" size="72" skin="105" color="#a84a00" auto-sleep="0" motion="auto"></boop-face>
-          <figcaption>
-            <b>Mistral</b>
-            <span id="cap-mistral">&nbsp;</span>
             <em class="insignia habla">Hablando</em>
           </figcaption>
         </figure>
@@ -91,8 +140,8 @@
         <fieldset class="filtro">
           <legend>Mostrar</legend>
           <label><input type="radio" name="filtro" value="todos" checked disabled> Todos</label>
-          <label><input type="radio" name="filtro" value="openai" disabled> OpenAI</label>
-          <label><input type="radio" name="filtro" value="mistral" disabled> Mistral</label>
+          <label><input type="radio" name="filtro" value="openai" disabled> Toretto</label>
+          <label><input type="radio" name="filtro" value="mistral" disabled> Brian</label>
         </fieldset>
 
         <div class="navegacion">
@@ -104,27 +153,121 @@
         </div>
       </div>
 
-      <div id="chat" class="chat" tabindex="0" role="region" aria-label="Intervenciones del debate (flechas izquierda y derecha para navegar)">
+      <!--toretto a la izquierda del chat y brian a la derecha-->
+      <div class="mesa">
+        <div class="lado lado-openai" aria-hidden="true">
+          <figure id="fig-openai" class="robot robot-openai">
+          <div class="avatar">
+            <boop-face id="robot-openai" size="72" skin="101" color="#101923" view="3d" auto-sleep="0" motion="auto"></boop-face>
+            <svg class="ropa" viewBox="0 0 100 44" aria-hidden="true">
+              <defs>
+                <linearGradient id="t-cuerpo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a5563"/><stop offset="0.45" stop-color="#1f2731"/><stop offset="1" stop-color="#090d14"/></linearGradient>
+                <linearGradient id="t-algodon" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#060708"/><stop offset="0.3" stop-color="#22252b"/><stop offset="0.55" stop-color="#121418"/><stop offset="0.8" stop-color="#1b1e23"/><stop offset="1" stop-color="#050607"/></linearGradient>
+                <pattern id="t-canale" width="1.6" height="4" patternUnits="userSpaceOnUse"><rect width="0.6" height="4" fill="rgba(255,255,255,0.07)"/></pattern>
+                <linearGradient id="t-plata" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#9aa3af"/><stop offset="1" stop-color="#4a515b"/></linearGradient>
+              </defs>
+              <!--hombros de laca negra, como la cabeza-->
+              <path d="M8 44 Q10 12 50 8 Q90 12 92 44Z" fill="url(#t-cuerpo)"/>
+              <!--camiseta de tirantes de canale-->
+              <path d="M28 44 L31 14 L38 13 Q44 28 50 28 Q56 28 62 13 L69 14 L72 44Z" fill="url(#t-algodon)"/>
+              <path d="M28 44 L31 14 L38 13 Q44 28 50 28 Q56 28 62 13 L69 14 L72 44Z" fill="url(#t-canale)"/>
+              <path d="M38 13 Q44 28 50 28 Q56 28 62 13" stroke="#000" stroke-width="1.2" fill="none"/>
+              <!--cadena de plata con la cruz-->
+              <path d="M36 12.5 Q42 30 50 31 Q58 30 64 12.5" stroke="url(#t-plata)" stroke-width="0.8" fill="none" stroke-dasharray="1.2 0.5"/>
+              <path d="M50 31 V39.5 M47.2 33.8 H52.8" stroke="url(#t-plata)" stroke-width="1.7" stroke-linecap="round"/>
+              <path d="M13 34 Q16 16 40 10.5" stroke="rgba(255,255,255,0.28)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <figcaption>
+            <b>Toretto</b>
+            <span id="cap-openai">&nbsp;</span>
+            <em class="insignia habla">Hablando</em>
+          </figcaption>
+        </figure>
+        </div>
+        <!--marco en relieve con los laterales en punta, como las cunas de la x-->
+        <div class="chat-marco">
+          <div class="chat-borde">
+            <div id="chat" class="chat" tabindex="0" role="region" aria-label="Intervenciones del debate (en horizontal; flechas izquierda y derecha para navegar)">
         <p class="vacio">Aún no hay intervenciones.</p>
+      </div>
+          </div>
+        </div>
+        <div class="lado lado-mistral" aria-hidden="true">
+          <figure id="fig-mistral" class="robot robot-mistral">
+          <div class="avatar">
+            <boop-face id="robot-mistral" size="72" skin="906" color="#e3611c" eye-color="#e8f6ff" view="3d" auto-sleep="0" motion="auto"></boop-face>
+            <svg class="ropa" viewBox="0 0 100 44" aria-hidden="true">
+              <defs>
+                <linearGradient id="b-camisa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1f3350"/><stop offset="0.25" stop-color="#6a8fc2"/><stop offset="0.45" stop-color="#3d5f8f"/><stop offset="0.55" stop-color="#3d5f8f"/><stop offset="0.75" stop-color="#5e83b6"/><stop offset="1" stop-color="#1b2d47"/></linearGradient>
+                <linearGradient id="b-camiseta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b9c0ca"/></linearGradient>
+                <linearGradient id="b-solapa" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a9dd0"/><stop offset="1" stop-color="#2a4468"/></linearGradient>
+              </defs>
+              <!--camiseta blanca debajo-->
+              <path d="M30 44 L34 12 Q50 22 66 12 L70 44Z" fill="url(#b-camiseta)"/>
+              <path d="M36 13 Q50 22.5 64 13" stroke="#9aa2ad" stroke-width="1.2" fill="none"/>
+              <!--camisa abierta de cambray con solapas y botones-->
+              <path d="M8 44 Q10 13 36 10 L44 44Z M92 44 Q90 13 64 10 L56 44Z" fill="url(#b-camisa)"/>
+              <path d="M36 10 L32.5 19 L40 23 Z M64 10 L67.5 19 L60 23 Z" fill="url(#b-solapa)"/>
+              <path d="M36 10 L42 24 L44 44 M64 10 L58 24 L56 44" stroke="#1c2f4b" stroke-width="1.4" fill="none"/>
+              <circle cx="42.6" cy="31" r="0.9" fill="#e9edf2"/><circle cx="43.5" cy="39" r="0.9" fill="#e9edf2"/>
+              <path d="M20 44 Q22 31 29 24 M80 44 Q78 31 71 24" stroke="rgba(0,0,0,0.25)" stroke-width="1.6" fill="none"/>
+              <path d="M13 34 Q16 16 40 10.5" stroke="rgba(255,255,255,0.28)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <figcaption>
+            <b>Brian</b>
+            <span id="cap-mistral">&nbsp;</span>
+            <em class="insignia habla">Hablando</em>
+          </figcaption>
+        </figure>
+        </div>
       </div>
       <div id="error-debate" class="zona-error" aria-live="polite"></div>
     </section>
 
     <!--zona 3: sintesis de la moderadora-->
     <section id="zona-sintesis" class="zona sintesis" aria-labelledby="titulo-sintesis">
-      <h2 id="titulo-sintesis">Síntesis de la moderadora (DeepSeek)</h2>
+      <h2 id="titulo-sintesis">Síntesis de Mia, la moderadora (DeepSeek)</h2>
       <div id="sintesis" aria-live="polite">
         <p class="vacio">La conclusión aparecerá cuando termine el debate.</p>
       </div>
     </section>
   </main>
 
+  <!--atribucion obligatoria por la licencia cc by 4.0 del coche 3d-->
+  <footer class="credito">
+    Coche 3D: «Dodge Charger 1970», original de
+    <!--cambia este href por la url exacta del modelo en sketchfab-->
+    <a href="https://sketchfab.com/search?q=Emmanual+Robinson+Dodge+Charger+1970&amp;type=models" target="_blank" rel="noopener">Emmanual Robinson, Jr. (Sketchfab)</a>,
+    con licencia <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.
+    Modificado: solo el coche, sin decorado, comprimido con Draco y texturas WebP.
+  </footer>
+
+  <!--grano fotografico sobre toda la escena: une el render 3d con la interfaz-->
+  <div class="grano" aria-hidden="true"></div>
+
   <script src="catalogo.js"></script>
   <script src="moderacion.js"></script>
   <!--llamada directa del navegador a ollama-->
   <script src="lib/stream.js"></script>
   <script src="script.js"></script>
+  <!--inclina el charger con el mismo angulo que la x-->
+  <!--texturas por codigo: acero, hormigon y grano (antes que x.js, que las usa)-->
+  <script src="textura.js"></script>
+  <!--la x del fondo: silueta unica con bisel cromado-->
+  <script src="x.js"></script>
+  <script src="fondo.js"></script>
+  <script src="scroll.js"></script>
+  <!--asfalto: relieve, grietas, parches, aceite, goma y piedrecitas-->
+  <script src="carretera.js"></script>
   <!--boopface copiado en public/vendor, sin depender de un cdn-->
+  <!--model-viewer copiado en public/vendor; el decodificador draco se pide en local, no a gstatic-->
+  <script type="module">
+    import './vendor/model-viewer/model-viewer.min.js';
+    //antes de que el visor empiece a cargar el .glb
+    customElements.get('model-viewer').dracoDecoderLocation = new URL('vendor/draco/', document.baseURI).href;
+  </script>
   <script type="module">
     import './vendor/boopface/boopface.js';
     //con el componente ya cargado se aplica la redondez y el tamano

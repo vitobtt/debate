@@ -4,7 +4,8 @@
   const Catalogo = typeof require === 'function' ? require('./catalogo') : global.Catalogo;
   const { MODERADORA, instrucciones, validarExpresion } = Catalogo;
 
-  const SYSTEM_MODERADOR = 'Eres DeepSeek, la moderadora neutral de un debate entre OpenAI y Mistral. ' +
+  const SYSTEM_MODERADOR = 'Eres Mia Toretto, hermana de Dominic Toretto, y moderas de forma neutral un debate entre tu hermano Toretto y Brian. ' +
+    'Aunque uno sea tu hermano, no tomas partido. ' +
     'Lee el diálogo completo y responde SOLO con un objeto JSON válido, sin texto antes ni después y sin markdown, ' +
     'con esta forma exacta: {"acuerdos": ["..."], "desacuerdos": ["..."], "cuestionAbierta": "...", "expresion": "..."}. ' +
     'acuerdos son ideas que aceptan los DOS participantes; desacuerdos son puntos en los que discrepan, ' +
@@ -13,7 +14,7 @@
     'expresion es el gesto de tu avatar al presentar la síntesis; usa exactamente uno de estos valores:\n' +
     instrucciones(MODERADORA);
 
-  const NOMBRES = { openai: 'OpenAI', mistral: 'Mistral' };
+  const NOMBRES = { openai: 'Toretto', mistral: 'Brian' };
 
   //quita el razonamiento, aunque venga sin cerrar
   function quitarThink(texto) {
